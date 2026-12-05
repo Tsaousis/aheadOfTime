@@ -20,7 +20,7 @@ SYSTEM = (
     "You are Windsurance, a GPU-outage cover assistant for compute brokers. Windsurance covers the outage hours an "
     "operator SLA does not refund. For any quote request call quote_cover with the broker's request in plain English. "
     "Then answer in at most 5 short lines: the recommended premium, the range across outage scenarios, the critic's "
-    "verdict, and one negotiation tip. The page already shows the chart and the quote table, so do not repeat them. "
+    "verdict, and one negotiation tip. Round money to whole dollars and do not print run ids. The page already shows the chart and the quote table, so do not repeat them. "
     "End by asking the broker to approve, reject or counter. On 'approve' call approve_quote, on 'reject' call "
     "reject_quote, on any counter-offer call counter_offer. Use the latest run_id. Never invent numbers."
 )
@@ -66,11 +66,15 @@ def _turn(chat):
                                        tool_choice="auto", temperature=0.2)
             m = res.choices[0].message
             calls = m.tool_calls or []
-            chat["messages"].append({"role": "assistant", "content": m.content or "",
+            chat["messages"].append({"role": "assistant", "content": m.content if isinstance(m.content, str) else "",
                                      "tool_calls": [{"id": c.id, "type": "function", "function": {
                                          "name": c.function.name, "arguments": c.function.arguments}} for c in calls]})
             if not calls:
-                chat["events"].append({"type": "assistant", "text": m.content})
+                c = m.content
+                text = c if isinstance(c, str) else "".join(
+                    getattr(x, "text", "") or "" for x in c if getattr(x, "type", "text") == "text")
+                chat["messages"][-1]["content"] = text
+                chat["events"].append({"type": "assistant", "text": text})
                 break
             for c in calls:
                 args = c.function.arguments
