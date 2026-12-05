@@ -45,3 +45,18 @@ CREATE TABLE IF NOT EXISTS spot_risk
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (provider, region, instance_type, date);
+
+CREATE TABLE IF NOT EXISTS provider_incidents
+(
+    provider     LowCardinality(String),
+    incident_id  String,
+    name         String,
+    impact       LowCardinality(String),
+    created_at   DateTime,
+    resolved_at  Nullable(DateTime),
+    duration_h   Nullable(Float64),
+    components   Array(String),
+    source       LowCardinality(String)
+)
+ENGINE = ReplacingMergeTree
+ORDER BY (provider, incident_id);
