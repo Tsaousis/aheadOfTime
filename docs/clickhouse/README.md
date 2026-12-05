@@ -95,6 +95,8 @@ SELECT * FROM gpu.v_shortage_radar WHERE status != 'calm' ORDER BY rise_q90_h DE
 
 Top row on 5 Dec 2026: `aws_eu-central-1_L4` (Frankfurt), 2.9 h of shortage per day over the last 30 days, forecast 7.6 h per day (q50) and up to 24 h per day (q90) over the next 14 days: `ALERT: shortage coming`.
 
+![Shortage radar](09-shortage-radar.png)
+
 ## 9. The same cover priced ahead of time
 
 `gpu.v_cover_ahead_of_time` prices one cover three ways: with the shortage rate of the last 30 days (no forecast), with the Timestral forecast (the same result as `gpu.v_premium_quote`), and with an injected scenario. **Row 3 is a simulation (full shortage), not real data.**
