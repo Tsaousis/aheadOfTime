@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>aheadOfTime · GPU outage cover</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{--bg:#0b0d12;--card:#141821;--line:#232a36;--txt:#e7eaf0;--mut:#8b93a5;--acc:#ff7000;--ok:#3ecf8e}
+  *{box-sizing:border-box}body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+  header{padding:22px 32px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:14px}
+  header h1{margin:0;font-size:20px}header span{color:var(--mut)}
+  main{display:grid;grid-template-columns:300px 1fr;gap:20px;padding:20px 32px;max-width:1400px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+  label{display:block;color:var(--mut);font-size:12px;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+  input,select{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0f131a;color:var(--txt);font-size:15px}
+  button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;font-size:15px;cursor:pointer}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .kpi .v{font-size:26px;font-weight:700}.kpi .l{color:var(--mut);font-size:12px}
+  .kpi.main .v{color:var(--acc)}
+  .grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-bottom:16px}
+  table{width:100%;border-collapse:collapse;font-size:14px}td{padding:5px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  h3{margin:0 0 10px;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+  ul{margin:0;padding-left:18px}li{margin:6px 0}
+  .muted{color:var(--mut)}.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--mut);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes s{to{transform:rotate(360deg)}} a{color:var(--acc)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#1f2633;color:var(--ok);font-size:12px}
+</style>
+</head>
+<body>
+<header><h1>aheadOfTime</h1><span>We insure the GPU outage hours your operator's SLA doesn't.</span></header>
+<main>
+  <div class="card">
+    <label>GPU</label><select id="gpu"></select>
+    <label>GPU count</label><input id="gpus" type="number" value="64" min="1">
+    <label>Operator</label><select id="provider"></select>
+    <label>Operator SLA deductible (hours)</label><input id="sla" type="number" value="7" step="0.5">
+    <label>Broker commission</label><input id="comm" type="number" value="0.05" step="0.01">
+    <button id="go">Price cover</button>
+    <p class="muted" style="font-size:12px;margin-top:14px">Price signal: Timestral-209M quantiles on Silicon Data rental index. Outage risk: operator status-page history.</p>
+  </div>
+  <div>
+    <div class="kpis">
+      <div class="card kpi main"><div class="v" id="k-prem">–</div><div class="l">Monthly premium</div></div>
+      <div class="card kpi"><div class="v" id="k-pct">–</div><div class="l">of compute bill</div></div>
+      <div class="card kpi"><div class="v" id="k-comm">–</div><div class="l">Broker commission</div></div>
+      <div class="card kpi"><div class="v" id="k-hrs">–</div><div class="l">Uncovered hours / month</div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>GPU price · TimeStral forecast <span class="pill" id="src"></span></h3><canvas id="chart" height="150"></canvas></div>
+      <div class="card"><h3>Quote breakdown</h3><table id="tbl"></table></div>
+    </div>
+    <div class="card"><h3>Mistral Large 4 broker co-pilot</h3><div id="advice" class="muted">Run a quote to get negotiation guidance.</div></div>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id), usd=v=>'$'+Math.round(v).toLocaleString('en-US');
+let chart;
+async function j(u){const r=await fetch(u);if(!r.ok)throw new Error(await r.text());return r.json()}
+async function init(){
+  const o=await j('/api/options');
+  $('gpu').innerHTML=o.gpus.map(g=>`<option ${g==='H100'?'selected':''}>${g}</option>`).join('');
+  $('provider').innerHTML=o.providers.map(p=>`<option ${p==='nebius'?'selected':''}>${p}</option>`).join('');
+}
+function drawChart(s){
+  const h=s.history.slice(-90), last=new Date(h[h.length-1][0]);
+  const day=d=>{const x=new Date(last);x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)};
+  const labels=h.map(r=>r[0].slice(0,10)).concat(s.forecast.map(f=>day(f.horizon_days)));
+  const pad=a=>Array(h.length-1).fill(null).concat([h[h.length-1][1]],a);
+  const f=k=>pad(s.forecast.map(x=>x[k]));
+  chart&&chart.destroy();
+  chart=new Chart($('chart'),{type:'line',data:{labels,datasets:[
+    {label:'History',data:h.map(r=>r[1]),borderColor:'#8b93a5',pointRadius:0,borderWidth:2},
+    {label:'Q90',data:f('q90'),borderColor:'rgba(255,112,0,.6)',backgroundColor:'rgba(255,112,0,.15)',fill:'+2',pointRadius:3,borderDash:[4,3]},
+    {label:'Q50',data:f('q50'),borderColor:'#ff7000',pointRadius:3,borderWidth:2},
+    {label:'Q10',data:f('q10'),borderColor:'rgba(255,112,0,.6)',pointRadius:3,borderDash:[4,3]},
+  ]},options:{plugins:{legend:{labels:{color:'#8b93a5'}}},scales:{x:{ticks:{color:'#8b93a5',maxTicksLimit:8},grid:{color:'#1b212c'}},y:{ticks:{color:'#8b93a5',callback:v=>'$'+v},grid:{color:'#1b212c'}}}}});
+}
+function list(a){return a&&a.length?'<ul>'+a.map(x=>`<li>${x}</li>`).join('')+'</ul>':''}
+async function run(){
+  const qs=new URLSearchParams({gpu:$('gpu').value,gpus:$('gpus').value,provider:$('provider').value,sla_threshold_h:$('sla').value,commission:$('comm').value});
+  $('advice').innerHTML='<span class="spin"></span>Mistral Large 4 is reviewing the quote…';
+  const [q,s]=await Promise.all([j('/api/quote?'+qs),j('/api/series?gpu='+$('gpu').value)]);
+  $('k-prem').textContent=usd(q.gross_premium);$('k-pct').textContent=(q.premium_pct_of_bill*100).toFixed(2)+'%';
+  $('k-comm').textContent=usd(q.broker_commission);$('k-hrs').textContent=q.uncovered_hours_per_month.toFixed(1)+'h';
+  $('src').textContent=q.forecast_source;
+  const rows=[['Q10 / Q50 / Q90 $/GPU-h',`${q.q10.toFixed(2)} / ${q.q50.toFixed(2)} / ${q.q90.toFixed(2)}`],
+    ['Incidents / month',q.incidents_per_month.toFixed(2)],['Outages below deductible',(q.share_outages_below_threshold*100).toFixed(0)+'%'],
+    ['Loss per GPU-hour down','$'+q.loss_per_gpu_hour.toFixed(2)],['Expected loss',usd(q.expected_loss)],
+    ['Volatility loading (Q90−Q50)',(q.volatility_loading*100).toFixed(1)+'%'],['Pure premium',usd(q.pure_premium)],
+    ['Monthly compute bill',usd(q.monthly_compute_bill)]];
+  $('tbl').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  drawChart(s);
+  try{
+    const a=await j('/api/advice?'+qs), v=a.advice, c=v.coverage||{};
+    $('advice').classList.remove('muted');
+    $('advice').innerHTML=`<p><b>Recommended premium: ${usd(v.recommended_monthly_premium_usd)}</b> (${v.premium_pct_of_compute_bill}% of bill) · covers ${c.covered_event||''}; deductible ${c.deductible_hours}h, up to ${c.max_hours_per_month}h/month at $${c.payout_per_gpu_hour_usd}/GPU-h</p>
+      <div class="grid2" style="margin:0"><div><h3>Negotiation guidance</h3>${list(v.negotiation_guidance)}</div><div><h3>Justification</h3>${list(v.justification)}</div></div>
+      <h3 style="margin-top:12px">Risks</h3>${list(v.risks_and_caveats)}<p class="muted"><a href="${a.trace_url}" target="_blank">Langfuse trace ↗</a></p>`;
+  }catch(e){$('advice').textContent='Advisor error: '+e.message}
+}
+$('go').onclick=run; init().then(run);
+</script>
+</body></html>
