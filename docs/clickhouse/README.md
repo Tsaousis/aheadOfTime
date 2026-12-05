@@ -111,4 +111,6 @@ FROM gpu.v_cover_ahead_of_time(series_id = 'aws_eu-central-1_L4', n_gpus = 512, 
 | 2. Timestral forecast | 0.427 | $12,763 |
 | 3. injected scenario (SIMULATED): full shortage | 1.0 | $15,760 |
 
+![Cover priced ahead of time](10-cover-ahead-of-time.png)
+
 A desk without the forecast underprices this cover by $1,605 (−13 %) just before the shortage that Timestral sees coming.
