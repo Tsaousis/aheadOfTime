@@ -170,7 +170,7 @@ def pricing(ch, plan):
         return out
 
 
-def drafter(ch, request, plan, market, fc, review, quotes):
+def drafter(ch, request, plan, market, fc, review, quotes, human_notes=None):
     with langfuse.start_as_current_observation(name="draft-quote", as_type="agent") as a:
         draft = llm("drafter",
                     "You draft the broker's quote for complementary GPU outage/shortage cover (hours below the "
@@ -181,27 +181,61 @@ def drafter(ch, request, plan, market, fc, review, quotes):
                     "cover expected losses; the q90 stressed loss is $S; premium spans $A-$B across 0.5-7h outages'. "
                     "If critic.trusted is false or critic.band_wide is true, say so and recommend a premium above the "
                     "2h quote. Return JSON: decision, recommended_premium_usd, outage_hours_assumed, "
-                    "premium_pct_of_spend, range (object premium_0_5h, premium_2h, premium_7h, stressed_loss_p90_2h), "
+                    "premium_pct_of_spend, follow human_reviewer_notes where they do not contradict the numbers, range (object premium_0_5h, premium_2h, premium_7h, stressed_loss_p90_2h), "
                     "negotiation_guidance (array), risks (array), needs_human_approval (true).",
                     {"request": request, "plan": plan, "market": market, "forecast": fc, "critic": review,
-                     "quotes_by_outage_hours": quotes})
+                     "quotes_by_outage_hours": quotes, "human_reviewer_notes": human_notes or {}})
         draft["status"] = "pending_human_approval"
         a.update(output=draft)
         save(ch, "drafter", plan["series_id"], draft)
         return draft
 
 
-def run(request):
+class Stopped(Exception):
+    pass
+
+
+def checkpoint(ch, agent, series_id, output, hitl):
+    """Human-in-the-loop gate between agents: y = hand off, n = stop the run, anything else = note + continue."""
+    if not hitl:
+        return ""
+    with langfuse.start_as_current_observation(name=f"human-review-{agent}", as_type="span",
+                                               input=output) as o:
+        print(f"\n=== {agent} output ===\n{json.dumps(output, indent=2, default=str)[:3000]}")
+        answer = input(f"[{agent}] approve hand-off? y / n / type a note: ").strip()
+        approved = answer.lower() != "n"
+        note = "" if answer.lower() in ("y", "n", "") else answer
+        decision = {"step": agent, "approved": approved, "note": note}
+        o.update(output=decision)
+        langfuse.score_current_trace(name=f"human_approved_{agent}", value=float(approved), data_type="NUMERIC",
+                                     comment=note or None)
+        save(ch, f"human_review_{agent}", series_id, decision)
+        if not approved:
+            raise Stopped(f"stopped by human at {agent}")
+        return note
+
+
+def run(request, hitl=False):
     ch = gpu_db()
     with propagate_attributes(trace_name="broker-desk", tags=["multi-agent", "broker-desk"]):
         with langfuse.start_as_current_observation(name="broker-desk", as_type="agent", input={"request": request}) as root:
+            notes = {}
             plan = orchestrator_plan(ch, request)
             sid = plan["series_id"]
+            notes["orchestrator"] = checkpoint(ch, "orchestrator", sid, plan, hitl)
             market = data_agent(ch, sid)
+            notes["data"] = checkpoint(ch, "data", sid, market, hitl)
             fc = forecast_agent(ch, sid, int(plan.get("horizon_days", 30)))
+            notes["forecast"] = checkpoint(ch, "forecast", sid, {k: v for k, v in fc.items() if k != "path_q50"}, hitl)
             review = critic(ch, sid, fc)
+            notes["critic"] = checkpoint(ch, "critic", sid, {k: review[k] for k in ("trusted", "band_wide", "band_width_pct",
+                                                                   "min_backtest_coverage_q10_q90", "reason")}, hitl)
             quotes = pricing(ch, plan)
-            draft = drafter(ch, request, plan, market, fc, review, quotes)
+            notes["pricing"] = checkpoint(ch, "pricing", sid, quotes, hitl)
+            draft = drafter(ch, request, plan, market, fc, review, quotes, {k: v for k, v in notes.items() if v})
+            checkpoint(ch, "drafter", sid, draft, hitl)
+            if hitl:
+                draft["status"] = "approved_by_human"
             root.update(output={"decision": draft.get("decision"), "status": draft["status"]})
             trace_id, url = langfuse.get_current_trace_id(), langfuse.get_trace_url()
     langfuse.flush()
@@ -223,5 +257,11 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("request", nargs="?", default="Startup needs 512 H100s in us-east-1 for 30 days, operator SLA "
                                                    "refunds only outages above 7h, half on spot. Price the cover.")
-    r = run(p.parse_args().request)
+    p.add_argument("--no-hitl", action="store_true", help="skip the human checkpoint after each agent")
+    args = p.parse_args()
+    try:
+        r = run(args.request, hitl=not args.no_hitl)
+    except Stopped as e:
+        langfuse.flush()
+        raise SystemExit(str(e))
     print(json.dumps({k: r[k] for k in ("plan", "draft", "trace_url")}, indent=2, default=str))
