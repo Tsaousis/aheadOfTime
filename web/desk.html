@@ -1,62 +1,137 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>aheadOfTime · broker desk</title>
+<html lang="en"><head><meta charset="utf-8"><title>Broker desk · aheadOfTime</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://rsms.me"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<link rel="stylesheet" href="/ui.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
-:root{--bg:#0b0d12;--card:#141821;--line:#232a36;--txt:#e7eaf0;--mut:#8b93a5;--acc:#ff7000;--ok:#3ecf8e;--bad:#ff5d5d}
-*{box-sizing:border-box}body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
-header{padding:20px 32px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:14px}
-header h1{margin:0;font-size:20px}header span{color:var(--mut)}header a{margin-left:auto}
-main{display:grid;grid-template-columns:360px 1fr;gap:18px;padding:22px 32px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
-h3{margin:0 0 10px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
-textarea{width:100%;min-height:90px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0f131a;color:var(--txt);font:inherit}
-button{padding:10px 14px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
-button.ok{background:var(--ok)}button.bad{background:var(--bad)}button:disabled{opacity:.4;cursor:default}
-.steps div{padding:7px 0;border-bottom:1px solid var(--line);display:flex;gap:8px}.steps div:last-child{border:0}
-.steps b{min-width:105px}.dot{width:9px;height:9px;border-radius:50%;background:var(--line);margin-top:6px;flex:none}
-.done .dot{background:var(--ok)}.run .dot{background:var(--acc);animation:p 1s infinite}@keyframes p{50%{opacity:.3}}
-.steps small{color:var(--mut)}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--mut);font-weight:500}
-.decision{font-size:17px;line-height:1.5}.status{display:inline-block;padding:3px 9px;border-radius:99px;background:#2a2f3b;font-size:12px;margin-bottom:8px}
-.row{display:flex;gap:8px;margin-top:12px}.row input{flex:1;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0f131a;color:var(--txt)}
-.hist{color:var(--mut);font-size:13px;border-left:2px solid var(--line);padding-left:10px;margin-top:10px}
-a{color:var(--acc)}.muted{color:var(--mut)}
+main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:20px 24px;max-width:1440px;margin:0 auto}
+.side{display:flex;flex-direction:column;gap:16px}.side .card+.card{margin-top:0}
+.hint{font-size:12px;color:var(--dim);margin-top:10px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:16px 1fr;gap:10px;padding:8px 0;position:relative}
+.steps li:not(:last-child)::before{content:"";position:absolute;left:7px;top:26px;bottom:-6px;width:1px;background:var(--line)}
+.steps .dot{width:9px;height:9px;margin:6px 0 0 3px;border-radius:50%;border:1px solid var(--line2);background:var(--bg)}
+.steps .name{font-weight:500}.steps .what{color:var(--dim);font-size:12px}
+.steps .out{color:var(--mut);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+.steps li.done .dot{background:var(--mut);border-color:var(--mut)}
+.steps li.new{animation:popin .28s ease-out}
+.steps li.run .dot{border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,112,0,.15)}
+.steps li.run .what::after{content:" · working";color:var(--acc)}
+.rec-head{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.rec-price .k{font-size:12px;color:var(--mut)}
+.rec-price .v{font-size:40px;line-height:1.1;font-weight:600;letter-spacing:-.02em;color:var(--acc);font-variant-numeric:tabular-nums;margin-top:4px}
+.rec-price .v.idle{color:var(--dim)}
+.rec-price .s{font-size:13px;color:var(--mut);margin-top:4px}
+.actions{margin-left:auto;display:flex;flex-direction:column;gap:8px;min-width:260px}
+.actions .row{display:flex;gap:8px}.actions .row .btn{flex:1}
+.counter{display:flex;gap:8px}.counter input{height:36px}
+.decision{font-size:15px;line-height:1.55;margin:16px 0 0;max-width:72ch}
+.reply{margin-top:12px;padding:10px 12px;border-left:2px solid var(--line2);color:var(--txt);font-size:13px}
+.reply b{font-weight:500;color:var(--mut)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:16px}
+.cols h4{margin:0 0 6px;font-size:12px;font-weight:500;color:var(--txt)}
+.foot{display:flex;gap:16px;align-items:center;margin-top:16px;font-size:12px;color:var(--mut)}
+.hist{margin-top:12px;font-size:12px;color:var(--mut)}
+.hist div{padding:8px 0;border-top:1px solid var(--line)}
+.chartbox{position:relative;height:300px}.chartbox:not(.on){display:none}
+.critic{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--mut)}
+tr.rec td{color:var(--txt)}tr.rec td:nth-child(2){color:var(--acc);font-weight:600}
+tr.rec td:first-child::after{content:"recommended";margin-left:8px;font-size:11px;color:var(--mut)}
+@media (max-width:1100px){main{grid-template-columns:1fr}.side,.main{display:contents}#reqc{order:1}#rec{order:2}#fc{order:3}#qc{order:4}#agc{order:5}.card+.card{margin-top:0}}
+@media (max-width:720px){main{padding:16px;gap:12px}.actions{margin-left:0;width:100%;min-width:0}.cols{grid-template-columns:1fr;gap:12px}.rec-price .v{font-size:34px}.chartbox{height:220px}.hide-sm{display:none}tr.rec td:first-child::after{display:block;margin:0}}
 </style></head><body>
-<header><h1>aheadOfTime broker desk</h1><span>Mistral Large 4 agents + Timestral · the broker approves every quote</span><a href="/">single quote page</a></header>
+<header class="top">
+  <div class="brand"><i></i>aheadOfTime</div>
+  <nav class="nav"><a href="/desk" aria-current="page">Broker desk</a><a href="/">Quick quote</a></nav>
+  <span class="note">Agents recommend. The broker approves every quote.</span>
+</header>
 <main>
-<section>
-  <div class="card"><h3>Broker request</h3>
-    <textarea id="req">512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot</textarea>
-    <div class="row"><button id="go" onclick="start()">Ask the agents</button></div></div>
-  <div class="card"><h3>Agents</h3><div class="steps" id="steps"></div></div>
-</section>
-<section>
-  <div class="card"><h3>Timestral forecast · $/GPU-h</h3><canvas id="chart" height="110"></canvas><div class="muted" id="critic"></div></div>
-  <div class="card"><h3>Cover quotes by outage scenario</h3><div id="quotes" class="muted">Waiting for the pricing agent…</div></div>
-  <div class="card"><h3>Recommendation</h3><div id="draft" class="muted">Waiting for the drafter…</div>
-    <div class="row"><input id="note" placeholder="Counter-offer or question for the agents, e.g. 'client wants under $120k'">
-      <button id="cnt" onclick="fb('counter')" disabled>Send back</button></div>
-    <div class="row"><button class="ok" id="ok" onclick="fb('approve')" disabled>Approve quote</button>
-      <button class="bad" id="no" onclick="fb('reject')" disabled>Reject</button></div>
-    <div id="hist"></div></div>
-</section></main>
+<aside class="side">
+  <section class="card" id="reqc"><h2 class="label">Client request</h2>
+    <textarea id="req" aria-label="Client request">512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot</textarea>
+    <button class="btn primary block" id="go" onclick="start()" style="margin-top:10px">Ask the agents</button>
+    <p class="hint">GPUs, region, term, SLA threshold and spot share, in plain words.</p></section>
+  <section class="card" id="agc"><h2 class="label">Agents <span class="right num" id="prog"></span></h2><ol class="steps" id="steps"></ol></section>
+</aside>
+<div class="main">
+  <section class="card" id="rec">
+    <div class="rec-head">
+      <div class="rec-price"><div class="k">Recommended premium <span id="status"></span></div>
+        <div class="v idle" id="prem">$—</div><div class="s" id="premsub">Run the agents to get a quote.</div></div>
+      <div class="actions">
+        <div class="row"><button class="btn approve" id="ok" onclick="fb('approve')" disabled>Approve quote</button>
+          <button class="btn reject" id="no" onclick="fb('reject')" disabled>Reject</button></div>
+        <div class="counter"><input id="note" aria-label="Counter-note" placeholder="Counter, e.g. client wants under $120k">
+          <button class="btn" id="cnt" onclick="fb('counter')" disabled>Send back</button></div>
+      </div>
+    </div>
+    <div id="draft"></div>
+    <div class="stats">
+      <div class="stat"><div class="k">Stressed loss (q90)</div><div class="v" id="s-loss">—</div></div>
+      <div class="stat"><div class="k">P(shortage)</div><div class="v" id="s-pshort">—</div></div>
+      <div class="stat"><div class="k">Of compute spend</div><div class="v" id="s-pct">—</div></div>
+      <div class="stat"><div class="k">Critic</div><div class="v" id="s-critic">—</div></div>
+    </div>
+  </section>
+  <section class="card" id="fc"><h2 class="label">Timestral forecast · $/GPU-h <span class="right" id="series"></span></h2>
+    <div id="chartempty" class="empty">The fan chart appears when the forecast agent finishes.</div>
+    <div class="chartbox"><canvas id="chart"></canvas></div><div class="critic" id="critic"></div></section>
+  <section class="card" id="qc"><h2 class="label">Cover by outage scenario</h2><div id="quotes" class="empty">Waiting for the pricing agent.</div></section>
+</div>
+</main>
 <script>
-const AG=[["orchestrator","Mistral Large 4 plans the run"],["data","SQL on 58.5M hourly spot rows"],["forecast","Timestral-209M q01–q99"],["critic","held-out backtest + band check"],["pricing","v_premium_quote per scenario"],["drafter","Mistral Large 4 writes the quote"]];
-let jid=null,chart=null,timer=null;const $=id=>document.getElementById(id);const usd=x=>"$"+Math.round(x).toLocaleString();
-function steps(done,running){$("steps").innerHTML=AG.map(([a,d],i)=>`<div class="${done.includes(a)?"done":(running&&i==done.length?"run":"")}"><span class="dot"></span><b>${a}</b><small>${d}</small></div>`).join("")}
+const AG=[["orchestrator","Plans the run · Mistral Large 4"],["data","SQL on 58.5M hourly spot rows"],["forecast","Timestral-209M, q01–q99"],["critic","Held-out backtest and band check"],["pricing","v_premium_quote per scenario"],["drafter","Writes the quote · Mistral Large 4"]];
+Chart.defaults.maintainAspectRatio=false;
+let jid=null,chart=null,timer=null,shown=new Set(),counted=null;
+const $=id=>document.getElementById(id),usd=x=>"$"+Math.round(x).toLocaleString("en-US"),pct=(x,d=0)=>(100*x).toFixed(d)+"%";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+const n=x=>Number(x);
+function summary(a,o){if(!o)return"";try{switch(a){
+  case"orchestrator":return`${o.series_id} · ${o.n_gpus} GPUs · ${o.horizon_days} d · SLA ${o.sla_threshold_hours} h · ${pct(n(o.spot_share))} spot`;
+  case"data":{const l=o.last_30d||{};return`Today $${n(l.today).toFixed(2)} · 30 d range $${n(l.lo).toFixed(2)}–$${n(l.hi).toFixed(2)}`}
+  case"forecast":return`Day ${(o.path_q50||[]).length} q50 $${n(o.q50).toFixed(2)} · q10–q90 $${n(o.q10).toFixed(2)}–$${n(o.q90).toFixed(2)}`;
+  case"critic":return`${o.trusted?"Trusted":"Not trusted"} · band ${o.band_width_pct}%`;
+  case"pricing":{const p=o.map(q=>n(q.premium_usd));return`${o.length} scenarios · ${usd(Math.min(...p))}–${usd(Math.max(...p))}`}
+  case"drafter":return o.decision?"Quote drafted":"";}}catch(e){}return""}
+function steps(o,running){const done=AG.filter(([a])=>a in o).length;
+  $("steps").innerHTML=AG.map(([a,d],i)=>{const isDone=a in o,cls=isDone?"done"+(shown.has(a)?"":" new"):(running&&i==done?"run":"");
+    return`<li class="${cls}"><span class="dot"></span><div><div class="name">${a}</div><div class="what">${d}</div>${isDone?`<div class="out">${esc(summary(a,o[a]))}</div>`:""}</div></li>`}).join("");
+  AG.forEach(([a])=>a in o&&shown.add(a));$("prog").textContent=running||done?`${done}/${AG.length}`:""}
 function btns(on){["ok","no","cnt"].forEach(b=>$(b).disabled=!on)}
-async function start(){btns(false);$("go").disabled=true;$("draft").innerHTML='<span class="muted">Waiting for the drafter…</span>';$("hist").innerHTML="";$("quotes").textContent="Waiting for the pricing agent…";
+function countUp(el,to){if(counted===to){el.textContent=usd(to);return}counted=to;const t0=performance.now(),D=matchMedia("(prefers-reduced-motion:reduce)").matches?0:700;
+  (function f(t){const k=D?Math.min(1,(t-t0)/D):1,e=1-Math.pow(1-k,3);el.textContent=usd(to*e);if(k<1)requestAnimationFrame(f)})(t0)}
+const STATUS={pending_human_approval:["wait","Awaiting broker"],approved_by_broker:["ok","Approved"],rejected_by_broker:["bad","Rejected"]};
+function reset(){shown=new Set();counted=null;if(chart){chart.destroy();chart=null}$("chart").parentNode.classList.remove("on");$("chartempty").style.display="";
+  $("prem").textContent="$—";$("prem").className="v idle";$("premsub").textContent="Agents are working…";$("status").innerHTML="";$("draft").innerHTML="";
+  ["s-loss","s-pshort","s-pct","s-critic"].forEach(i=>$(i).textContent="—");$("critic").innerHTML="";$("series").textContent="";
+  $("quotes").className="empty";$("quotes").textContent="Waiting for the pricing agent."}
+async function start(){btns(false);$("go").disabled=true;reset();
   const r=await fetch("/api/desk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({request:$("req").value})});
-  jid=(await r.json()).job_id;steps([],true);timer=setInterval(poll,1500)}
-function render(j){const o=Object.fromEntries(j.steps.map(s=>[s.agent,s.output]));steps(Object.keys(o),j.status=="running");
-  if(o.forecast&&!chart)draw(o.forecast);
-  if(o.critic)$("critic").textContent=`Critic: ${o.critic.trusted?"trusted":"NOT trusted"} · band width ${o.critic.band_width_pct}% · backtest q10–q90 coverage ${Math.round(100*o.critic.min_backtest_coverage_q10_q90)}% · ${o.critic.reason||""}`;
-  if(o.pricing)$("quotes").innerHTML=`<table><tr><th>Outage</th><th>Premium</th><th>% of spend</th><th>Stressed loss (q90)</th><th>P(shortage)</th></tr>`+o.pricing.map(q=>`<tr><td>${q.outage_hours} h</td><td><b>${usd(q.premium_usd)}</b></td><td>${(100*q.premium_pct_of_spend).toFixed(1)}%</td><td>${usd(q.stressed_loss_p90_usd)}</td><td>${q.p_shortage!=null?(100*q.p_shortage).toFixed(0)+"%":"–"}</td></tr>`).join("")+"</table>";
-  if(j.result){const d=j.result.draft;$("draft").innerHTML=`<span class="status">${d.status}</span><div class="decision">${d.decision||""}</div>`+(d.reply_to_broker?`<p><b>To the broker:</b> ${d.reply_to_broker}</p>`:"")+
-    [["Negotiation",d.negotiation_guidance],["Risks",d.risks]].filter(x=>x[1]).map(([t,l])=>`<p class="muted"><b>${t}</b></p><ul class="muted">${[].concat(l).map(x=>`<li>${x}</li>`).join("")}</ul>`).join("")+`<a target="_blank" href="${j.result.trace_url}">View this run's Langfuse trace →</a>`;
-    $("hist").innerHTML=(j.history||[]).map(h=>`<div class="hist">Broker: “${h.broker}”<br>Previous: ${h.previous} · <a target="_blank" href="${h.trace_url}">trace</a></div>`).join("")}
-  if(j.status=="error")$("draft").innerHTML=`<span style="color:var(--bad)">Error: ${j.error}</span>`}
+  jid=(await r.json()).job_id;steps({},true);timer=setInterval(poll,1500)}
+function render(j){const o=Object.fromEntries(j.steps.map(s=>[s.agent,s.output]));steps(o,j.status=="running");
+  if(o.orchestrator)$("series").textContent=o.orchestrator.series_id||"";
+  if(o.forecast&&!chart){$("chartempty").style.display="none";$("chart").parentNode.classList.add("on");draw(o.forecast)}
+  if(o.critic){const c=o.critic;$("s-critic").innerHTML=c.trusted?"Trusted":"Not trusted";
+    $("critic").innerHTML=`<span class="pill ${c.trusted?"":"bad"}">${c.trusted?"Critic: trusted":"Critic: not trusted"}</span><span>Band width ${c.band_width_pct}%</span>`+
+      (c.min_backtest_coverage_q10_q90!=null?`<span>· Backtest q10–q90 coverage ${pct(c.min_backtest_coverage_q10_q90)}</span>`:"")+(c.reason?`<span>· ${esc(c.reason)}</span>`:"")}
+  const draftd=j.result&&j.result.draft,pr=o.pricing||[];
+  const recq=draftd?(pr.find(x=>Math.abs(n(x.premium_usd)-n(draftd.recommended_premium_usd))<1)||pr.find(x=>n(x.outage_hours)==n(draftd.outage_hours_assumed))||pr[0]||{}):null;
+  if(o.pricing){$("quotes").className="";$("quotes").innerHTML=`<table><thead><tr><th>Outage</th><th>Premium</th><th class="hide-sm">Of spend</th><th>Stressed loss (q90)</th><th class="hide-sm">P(shortage)</th></tr></thead><tbody>`+
+    o.pricing.map(q=>`<tr class="${recq&&q===recq?"rec":""}"><td>${q.outage_hours} h</td><td>${usd(q.premium_usd)}</td><td class="hide-sm">${n(q.premium_pct_of_spend).toFixed(1)}%</td><td>${usd(q.stressed_loss_p90_usd)}</td><td class="hide-sm">${q.p_shortage!=null?pct(q.p_shortage):"–"}</td></tr>`).join("")+"</tbody></table>"}
+  if(draftd){const d=draftd,q=recq;
+    const prem=n(d.recommended_premium_usd||q.premium_usd);$("prem").className="v";countUp($("prem"),prem);
+    $("premsub").textContent=`${q.outage_hours} h outage scenario · ${o.orchestrator?o.orchestrator.n_gpus+" GPUs · "+o.orchestrator.horizon_days+" days":""}`;
+    const[sc,st]=STATUS[d.status]||["",d.status];$("status").innerHTML=` <span class="pill ${sc}" style="margin-left:6px">${esc(st)}</span>`;
+    if(q.stressed_loss_p90_usd!=null)$("s-loss").textContent=usd(q.stressed_loss_p90_usd);
+    if(q.p_shortage!=null)$("s-pshort").textContent=pct(q.p_shortage);
+    $("s-pct").textContent=q.premium_pct_of_spend!=null?n(q.premium_pct_of_spend).toFixed(1)+"%":"—";
+    const L=l=>`<ul class="list">${[].concat(l||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+    $("draft").innerHTML=`<p class="decision">${esc(d.decision)}</p>`+(d.reply_to_broker?`<div class="reply"><b>Reply to broker</b><br>${esc(d.reply_to_broker)}</div>`:"")+
+      `<div class="cols">${d.negotiation_guidance?`<div><h4>Negotiation</h4>${L(d.negotiation_guidance)}</div>`:""}${d.risks?`<div><h4>Risks</h4>${L(d.risks)}</div>`:""}</div>`+
+      `<div class="foot"><a target="_blank" rel="noopener" href="${esc(j.result.trace_url)}">Langfuse trace ↗</a><span>Recommendation only. Nothing is sent before you approve.</span></div>`+
+      ((j.history||[]).length?`<div class="hist">${j.history.map(h=>`<div>You: “${esc(h.broker)}”<br>Previous: ${esc(h.previous)} · <a target="_blank" rel="noopener" href="${esc(h.trace_url)}">trace</a></div>`).join("")}</div>`:"")}
+  if(j.status=="error")$("draft").innerHTML=`<p class="err">Agent error: ${esc(j.error)}</p>`,$("premsub").textContent="The run failed."}
 async function poll(){const j=await (await fetch("/api/desk/"+jid)).json();render(j);
   if(j.status!="running"){clearInterval(timer);$("go").disabled=false;btns(j.status=="awaiting_broker")}}
 function draw(f){const h=f.history||[],n=(f.path_q50||[]).length,t0=new Date(h.length?h[h.length-1][0]:f.cutoff);
@@ -68,8 +143,8 @@ function draw(f){const h=f.history||[],n=(f.path_q50||[]).length,t0=new Date(h.l
     {label:"q10",data:[...pad,...f.path_q10],borderColor:"rgba(255,112,0,.4)",pointRadius:0,borderWidth:1},
     {label:"q50",data:[...pad,...f.path_q50],borderColor:"#ff7000",pointRadius:0,borderWidth:2}]},
     options:{plugins:{legend:{labels:{color:"#8b93a5"}}},scales:{x:{ticks:{color:"#8b93a5",maxTicksLimit:8}},y:{ticks:{color:"#8b93a5"}}}}})}
-async function fb(action){btns(false);if(action=="counter")$("draft").innerHTML='<span class="muted">Drafter is re-working the quote with your note…</span>';
+async function fb(action){btns(false);if(action=="counter")$("draft").innerHTML='<p class="decision muted">The drafter is reworking the quote with your note…</p>';
   const j=await (await fetch(`/api/desk/${jid}/feedback`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,note:$("note").value})})).json();
   $("note").value="";render(j);btns(j.status=="awaiting_broker")}
-steps([],false);
+steps({},false);
 </script></body></html>
