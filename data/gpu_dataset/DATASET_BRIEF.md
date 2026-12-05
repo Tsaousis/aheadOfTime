@@ -25,7 +25,7 @@ To prove that the dataset works with Timestral, Adam ran a validation: a Timestr
 ## 3. Rules you must follow (the judges check them)
 
 1. **Every forecast goes to `gpu.forecasts`**, with `run_id`, `series_id`, `model`, `model_size`, `made_at`, `cutoff`, `target_day`, `horizon`, `q01 q05 q10 q25 q50 q75 q90 q95 q99`, `is_backtest`.
-2. **`run_id = 'live'` is the forecast that `gpu.v_premium_quote` and the forecast lookup read first.** Today it holds Adam's validation forecast. Overwrite it with your own when ready. Write experiments with your own `run_id` (for example `be_<name>`). Never delete rows with `run_id` `live`, `live_cap`, `data_validation` or `baseline` unless you replace `live` or `live_cap` on purpose with a better run. `live_cap` is the 30-day forecast of `hours_at_cap` (second target) that the premium reads for P(shortage).
+2. **`gpu.v_premium_quote` reads the freshest non-backtest `timestral` run for the series** (for example your `be_desk` run, else Adam's `live` run); its column `price_source` shows which run it used. Write experiments with your own `run_id` (for example `be_<name>`). Never delete rows with `run_id` `live`, `live_cap`, `data_validation` or `baseline` unless you replace `live` or `live_cap` on purpose with a better run. `live_cap` is the 30-day forecast of `hours_at_cap` (second target) that the premium reads for P(shortage).
 3. **Every agent output goes to `gpu.agent_outputs`**: `run_id, agent, made_at, series_id, output_json, langfuse_trace_id`. Fill `langfuse_trace_id` with the id of the Langfuse trace of that run.
 4. **Every agent run is traced in Langfuse.**
 5. **A "buy cover" or "send quote" action waits for human approval.** Nothing goes to a real broker or startup unsupervised.
@@ -64,7 +64,7 @@ The judges ask for: every run traced, at least one scored evaluation, and the co
 
 | table | engine | rows |
 |---|---|---|
-| agent_outputs | SharedMergeTree | 97 |
+| agent_outputs | SharedMergeTree | 99 |
 | availability_by_gpu | SharedMergeTree | 5505 |
 | availability_monthly | SharedMergeTree | 71423 |
 | aws_contract_prices | SharedMergeTree | 1225 |
@@ -214,14 +214,14 @@ GROUP BY c.split, horizon, f.model
 ORDER BY c.split = 'holdout' DESC, c.split, horizon, f.model
 ```
 
-**Premium quote, 512 H100, 30 days, us-east-1, SLA threshold 7 h** (price: live @ 2026-11-30, shortage: live_cap, P(shortage) = 0.249):
+**Premium quote, 512 H100, 30 days, us-east-1, SLA threshold 7 h** (price: be_desk @ 2026-11-30, shortage: live_cap, P(shortage) = 0.249):
 
 | outage hours per failure | spike cover (spot share) | premium $ | premium $/GPU-h | % of spot spend | broker fee $ | expected loss $ | stressed (P90) loss without cover $ |
 |---|---|---|---|---|---|---|---|
-| 0.5 | 0.0 | 23,545 | 0.0639 | 1.37 | 1,177 | 17,894 | 29,896 |
-| 2.0 | 0.0 | 94,180 | 0.2555 | 5.47 | 4,709 | 71,577 | 119,584 |
-| 6.0 | 0.0 | 282,541 | 0.7664 | 16.4 | 14,127 | 214,731 | 358,753 |
-| 2.0 | 0.5 | 144,812 | 0.3928 | 8.41 | 7,241 | 110,057 | 237,388 |
+| 0.5 | 0.0 | 23,646 | 0.0641 | 1.37 | 1,182 | 17,971 | 30,021 |
+| 2.0 | 0.0 | 94,583 | 0.2566 | 5.49 | 4,729 | 71,883 | 120,083 |
+| 6.0 | 0.0 | 283,750 | 0.7697 | 16.47 | 14,187 | 215,650 | 360,250 |
+| 2.0 | 0.5 | 150,397 | 0.408 | 8.73 | 7,520 | 114,301 | 253,639 |
 
 ```sql
 SELECT outage_hours, spot_share, premium_usd, premium_usd_gpu_h, premium_pct_of_spot_spend, broker_fee_usd, expected_loss_usd, stressed_loss_p90_usd, p_shortage, price_source, shortage_source FROM gpu.v_premium_quote(series_id = 'aws_us-east-1_H100', n_gpus = 512, horizon_days = 30, sla_threshold_hours = 7, outage_hours = {oh:Float64}, spot_share = {ss:Float64})

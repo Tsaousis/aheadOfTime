@@ -34,7 +34,7 @@ contract AS (
     WHERE g.gpu_count > 0 AND c.commit_1y_noupfront > 0
       AND c.region = (SELECT region FROM hist) AND g.gpu_model = (SELECT gpu_model FROM hist)
 ),
-fc AS (   -- price forecast: run 'live' first, else the latest timestral run
+fc AS (   -- price forecast: the freshest non-backtest timestral run (price_source shows which)
     SELECT count() AS n_days,
            avg(arraySum(arrayMap((q, x) -> q * x, [q01, q05, q10, q25, q50, q75, q90, q95, q99], w))) AS mean_price,
            avg(q90) AS q90_price,
@@ -46,7 +46,7 @@ fc AS (   -- price forecast: run 'live' first, else the latest timestral run
       AND (run_id, cutoff) IN (
           SELECT run_id, cutoff FROM gpu.forecasts
           WHERE series_id = {series_id:String} AND model = 'timestral'
-          ORDER BY is_backtest ASC, (run_id = 'live') DESC, cutoff DESC, made_at DESC LIMIT 1)
+          ORDER BY is_backtest ASC, cutoff DESC, made_at DESC LIMIT 1)   -- freshest live forecast wins (backend be_desk or live)
 ),
 fcap AS (  -- shortage forecast: run 'live_cap' (hours_at_cap, 0-24 h per day)
     SELECT count() AS n_days,
