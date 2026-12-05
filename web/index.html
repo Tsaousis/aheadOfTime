@@ -64,16 +64,16 @@ async function init(){
 function drawChart(s){
   const h=s.history.slice(-90), last=new Date(h[h.length-1][0]);
   const day=d=>{const x=new Date(last);x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)};
-  const labels=h.map(r=>r[0].slice(0,10)).concat(s.forecast.map(f=>day(f.horizon_days)));
-  const pad=a=>Array(h.length-1).fill(null).concat([h[h.length-1][1]],a);
-  const f=k=>pad(s.forecast.map(x=>x[k]));
+  const H=Math.max(...s.forecast.map(f=>f.horizon_days));
+  const labels=h.map(r=>r[0].slice(0,10)).concat([...Array(H).keys()].map(i=>day(i+1)));
+  const f=k=>{const a=Array(h.length+H).fill(null);a[h.length-1]=h[h.length-1][1];s.forecast.forEach(x=>a[h.length-1+x.horizon_days]=x[k]);return a};
   chart&&chart.destroy();
   chart=new Chart($('chart'),{type:'line',data:{labels,datasets:[
     {label:'History',data:h.map(r=>r[1]),borderColor:'#8b93a5',pointRadius:0,borderWidth:2},
     {label:'Q90',data:f('q90'),borderColor:'rgba(255,112,0,.6)',backgroundColor:'rgba(255,112,0,.15)',fill:'+2',pointRadius:3,borderDash:[4,3]},
     {label:'Q50',data:f('q50'),borderColor:'#ff7000',pointRadius:3,borderWidth:2},
     {label:'Q10',data:f('q10'),borderColor:'rgba(255,112,0,.6)',pointRadius:3,borderDash:[4,3]},
-  ]},options:{plugins:{legend:{labels:{color:'#8b93a5'}}},scales:{x:{ticks:{color:'#8b93a5',maxTicksLimit:8},grid:{color:'#1b212c'}},y:{ticks:{color:'#8b93a5',callback:v=>'$'+v},grid:{color:'#1b212c'}}}}});
+  ]},options:{spanGaps:true,plugins:{legend:{labels:{color:'#8b93a5'}}},scales:{x:{ticks:{color:'#8b93a5',maxTicksLimit:8},grid:{color:'#1b212c'}},y:{ticks:{color:'#8b93a5',callback:v=>'$'+v},grid:{color:'#1b212c'}}}}});
 }
 function list(a){return a&&a.length?'<ul>'+a.map(x=>`<li>${x}</li>`).join('')+'</ul>':''}
 async function run(){
