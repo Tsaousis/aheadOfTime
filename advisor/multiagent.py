@@ -136,17 +136,19 @@ def forecast_agent(ch, sid, horizon):
 
 def critic(ch, sid, fc):
     with langfuse.start_as_current_observation(name="check-forecast", as_type="evaluator", input={"series_id": sid}) as a:
-        by_series = rows(ch, "SELECT * FROM backtest_scores_by_series WHERE series_id = {s:String}", {"s": sid})
-        overall = rows(ch, "SELECT * FROM backtest_scores")
+        by_series = rows(ch, "SELECT run_id, model, split, n, mape, coverage_q10_q90 FROM backtest_scores_by_series "
+                             "WHERE series_id = {s:String} AND (run_id = 'exp_209m' OR model = 'naive_empirical')",
+                         {"s": sid})
+        overall = rows(ch, "SELECT * FROM backtest_scores WHERE run_id = 'exp_209m' AND split = 'holdout'")
         width = (fc["q90"] - fc["q10"]) / fc["q50"]
-        cover = [float(r["coverage_q10_q90"]) for r in by_series if r.get("coverage_q10_q90") is not None]
-        cover = [c / 100 if c > 1 else c for c in cover]
-        trusted = bool(cover) and min(cover) >= 0.6 and width < 0.6
-        out = {"trusted": trusted, "band_width_pct": round(100 * width, 1),
-               "min_backtest_coverage_q10_q90": min(cover) if cover else None, "backtest_by_series": by_series[:12],
-               "backtest_overall": overall[:12],
-               "reason": "backtest coverage and band width within limits" if trusted else
-                         "no backtest for this series, low q10-q90 coverage or band too wide"}
+        cover = [float(r["coverage_q10_q90"]) for r in by_series if r["run_id"] == "exp_209m"]
+        trusted = bool(cover) and min(cover) >= 0.6
+        out = {"trusted": trusted, "band_wide": width > 0.6, "band_width_pct": round(100 * width, 1),
+               "min_backtest_coverage_q10_q90": round(min(cover), 3) if cover else None,
+               "backtest_by_series": by_series, "backtest_overall_holdout": overall,
+               "reason": ("Timestral-209M q10-q90 covered >= 60% of held-out outcomes for this series" if trusted else
+                          "no 209M backtest for this series or q10-q90 coverage below 60%")
+                         + ("; 30-day band is wide, price toward q90" if width > 0.6 else "")}
         a.update(output=out)
         langfuse.score_current_trace(name="critic_trusted", value=1.0 if trusted else 0.0, data_type="NUMERIC",
                                      comment=out["reason"])
@@ -172,10 +174,14 @@ def drafter(ch, request, plan, market, fc, review, quotes):
     with langfuse.start_as_current_observation(name="draft-quote", as_type="agent") as a:
         draft = llm("drafter",
                     "You draft the broker's quote for complementary GPU outage/shortage cover (hours below the "
-                    "operator SLA threshold; broker earns 5%). Use only the numbers given. Write ONE decision "
-                    "sentence with the range next to it, like 'Quote $X (covers q50 losses), or $Y to cover the q90 "
-                    "stressed loss'. If critic.trusted is false say so and widen the price. Return JSON: decision, "
-                    "recommended_premium_usd, outage_hours_assumed, premium_pct_of_spend, range (object q10,q50,q90), "
+                    "operator SLA threshold; broker earns 5%). Use only the numbers given. quotes_by_outage_hours has "
+                    "one v_premium_quote row per outage-duration scenario (outage_hours 0.5, 2, 7): premium_usd is the "
+                    "premium for that scenario, stressed_loss_p90_usd is the q90 stressed loss. Base case is the 2h "
+                    "scenario. Write ONE decision sentence with the range next to it, like 'Quote $P (2h scenario) to "
+                    "cover expected losses; the q90 stressed loss is $S; premium spans $A-$B across 0.5-7h outages'. "
+                    "If critic.trusted is false or critic.band_wide is true, say so and recommend a premium above the "
+                    "2h quote. Return JSON: decision, recommended_premium_usd, outage_hours_assumed, "
+                    "premium_pct_of_spend, range (object premium_0_5h, premium_2h, premium_7h, stressed_loss_p90_2h), "
                     "negotiation_guidance (array), risks (array), needs_human_approval (true).",
                     {"request": request, "plan": plan, "market": market, "forecast": fc, "critic": review,
                      "quotes_by_outage_hours": quotes})
