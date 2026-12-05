@@ -19,7 +19,7 @@ window.fanChart=function(el,{labels,history,q10,q50,q90,compact}){
     {label:"High case (q90)",data:fwd(q90),borderColor:C.edge,backgroundColor:C.band,borderWidth:1,pointRadius:0,fill:"+1",tension:.3,endLabel:"q90",endColor:C.mut},
     {label:"Low case (q10)",data:fwd(q10),borderColor:C.edge,borderWidth:1,pointRadius:0,tension:.3,endLabel:"q10",endColor:C.mut},
     {label:"Timestral median (q50)",data:fwd(q50),borderColor:C.acc,borderWidth:2.2,pointRadius:0,tension:.3,endLabel:"q50",endColor:C.acc}]},
-    options:{spanGaps:true,responsive:true,maintainAspectRatio:false,animation:false,layout:{padding:{right:compact?64:76,top:4}},
+    options:{spanGaps:true,responsive:true,maintainAspectRatio:false,animation:false,layout:{padding:{right:compact?88:88,top:4}},
       interaction:{mode:"index",intersect:false},
       plugins:{today:{index:H-1},legend:{display:false},
         tooltip:{backgroundColor:"#0f0f10",borderColor:"rgba(237,237,237,.14)",titleFont:{family:"Geist Mono",size:11},bodyFont:{family:"Geist Mono",size:12},borderWidth:1,titleColor:C.txt,bodyColor:C.mut,padding:10,boxPadding:4,usePointStyle:true,
