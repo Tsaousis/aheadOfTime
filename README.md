@@ -97,7 +97,7 @@ cp .env.example .env         # then fill in the values below
 |---|---|
 | `MISTRAL_API_KEY`, `MISTRAL_LARGE_MODEL=mistral-large-4` | orchestrator, drafter, broker page advice |
 | `GPU_CH_PASSWORD` (optional `GPU_CH_HOST`, `GPU_CH_USER`) | multi-agent desk on the `gpu` DB (port 443) |
-| `CLICKHOUSE_HOST`, `CLICKHOUSE_PORT=8443`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE=default` | ingestion and the broker page |
+| `CLICKHOUSE_HOST`, `CLICKHOUSE_PORT=443`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE=default` | ingestion and the broker page |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST=https://cloud.langfuse.com` | tracing, scores, experiment |
 | `TIMESTRAL_MODEL` (default `mistralai/Timestral-209M`) | forecast agent |
 
@@ -122,7 +122,7 @@ uv run python -m ingest.features && uv run python -m ingest.timestral_forecast
 uv run python -m ingest.vast --loop   # Vast.ai snapshot every 5 min
 ```
 
-Venue Wi-Fi blocks port 8443. The `gpu` DB uses port 443; use a hotspot for the `default` DB if needed.
+Venue Wi-Fi blocks port 8443: set `CLICKHOUSE_HOST` to the bare hostname (no `https://`, no `:8443`) and `CLICKHOUSE_PORT=443`. ClickHouse Cloud serves HTTPS on 443 too.
 
 ## Repo map
 
