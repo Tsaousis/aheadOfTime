@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quick quote · Windsurance</title>
-<link rel="preconnect" href="https://rsms.me"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/ui.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="/fan.js"></script>
@@ -13,7 +13,7 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:20p
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .hero{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .hero .k{font-size:12px;color:var(--mut)}
-.hero .v{font-size:44px;line-height:1.1;font-weight:600;letter-spacing:-.025em;color:var(--txt);font-variant-numeric:tabular-nums;margin-top:4px}
+.hero .v{font-size:44px;line-height:1.1;font-weight:600;letter-spacing:-.03em;color:var(--txt);font-variant-numeric:tabular-nums;margin-top:4px}
 .hero .v.idle{color:var(--dim)}
 .hero .s{font-size:13px;color:var(--mut);margin-top:4px}
 .hero .go{margin-left:auto;text-align:right;font-size:12px;color:var(--mut);max-width:240px}
@@ -46,7 +46,7 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:20p
     <div class="two"><label class="field"><span>SLA deductible (h)</span><input id="sla" type="number" value="7" step="0.5"></label>
       <label class="field"><span>Broker commission</span><input id="comm" type="number" value="0.05" step="0.01"></label></div>
     <button class="btn primary block" id="go">Price cover</button>
-    <p class="hint">Price: Timestral-209M quantiles on the Silicon Data rental index. Outage risk: operator status-page history.</p>
+    <p class="hint">Price: Timestral-209M quantiles on the Silicon Data rental index. Outage risk: operator status page history.</p>
   </section></aside>
   <div>
     <section class="card">
@@ -94,7 +94,7 @@ function list(a){return a&&a.length?'<ul class="list">'+a.map(x=>`<li>${esc(x)}<
 async function run(){
   const qs=new URLSearchParams({gpu:$('gpu').value,gpus:$('gpus').value,provider:$('provider').value,sla_threshold_h:$('sla').value,commission:$('comm').value});
   $('go').disabled=true;$('k-sub').textContent='Pricing…';$('trace').textContent='';
-  $('advice').className='empty';$('advice').innerHTML='<span class="spin"></span>Mistral Large 4 is reviewing the quote…';
+  $('advice').className='empty';$('advice').innerHTML='<span class="skel" style="width:72%"></span><span class="skel" style="width:90%"></span><span class="skel" style="width:58%"></span><span class="muted mono">Mistral Large 4 is reviewing the quote</span>';
   let q,s;
   try{[q,s]=await Promise.all([j('/api/quote?'+qs),j('/api/series?gpu='+$('gpu').value)])}
   catch(e){$('k-sub').textContent='Quote error: '+e.message;$('go').disabled=false;return}

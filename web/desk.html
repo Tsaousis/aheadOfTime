@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Broker desk · Windsurance</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="preconnect" href="https://rsms.me"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/ui.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="/fan.js"></script>
@@ -21,7 +21,7 @@ main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:20p
 .steps li.run .what::after{content:" · working";color:var(--acc)}
 .rec-head{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .rec-price .k{font-size:12px;color:var(--mut)}
-.rec-price .v{font-size:44px;line-height:1.1;font-weight:600;letter-spacing:-.025em;color:var(--txt);font-variant-numeric:tabular-nums;margin-top:4px}
+.rec-price .v{font-size:44px;line-height:1.1;font-weight:600;letter-spacing:-.03em;color:var(--txt);font-variant-numeric:tabular-nums;margin-top:4px}
 .rec-price .v.idle{color:var(--dim)}
 .rec-price .s{font-size:13px;color:var(--mut);margin-top:4px}
 .actions{margin-left:auto;display:flex;flex-direction:column;gap:8px;min-width:260px}
@@ -52,7 +52,7 @@ tr.rec td:first-child::after{content:"recommended";margin-left:8px;font-size:11p
   <section class="card" id="reqc"><h2 class="label">Client request</h2>
     <textarea id="req" aria-label="Client request">512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot</textarea>
     <button class="btn primary block" id="go" onclick="start()" style="margin-top:10px">Ask the agents</button>
-    <p class="hint">GPUs, region, term, SLA threshold and spot share, in plain words.</p></section>
+    <p class="hint">GPUs, region, term, SLA threshold and spot share, in plain words</p></section>
   <section class="card" id="agc"><h2 class="label">Agents <span class="right num" id="prog"></span></h2><ol class="steps" id="steps"></ol></section>
 </aside>
 <div class="main">
@@ -86,7 +86,7 @@ const AG=[["orchestrator","Plans the run · Mistral Large 4"],["data","SQL on 58
 Chart.defaults.maintainAspectRatio=false;
 let jid=null,chart=null,timer=null,shown=new Set(),counted=null;
 const $=id=>document.getElementById(id),usd=x=>"$"+Math.round(x).toLocaleString("en-US"),pct=(x,d=0)=>(100*x).toFixed(d)+"%";
-const tidy=t=>String(t??"").replace(/\$(\d+(?:\.\d+)?)/g,(_,v)=>"$"+Math.round(+v).toLocaleString("en-US")).replace(/\b(\d+\.\d{2})\d{2,}\b/g,"$1");
+const tidy=t=>String(t??"").replace(/critic\.band_wide is true/g,"the forecast range is wide").replace(/critic\.trusted is false/g,"the critic does not trust the forecast").replace(/\bp_shortage\b/g,"shortage probability").replace(/\$(\d+(?:\.\d+)?)/g,(_,v)=>"$"+Math.round(+v).toLocaleString("en-US")).replace(/\b(\d+\.\d{2})\d{2,}\b/g,"$1");
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 const n=x=>Number(x);
 function summary(a,o){if(!o)return"";try{switch(a){

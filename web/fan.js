@@ -1,13 +1,13 @@
 // Shared Timestral fan chart: history, q10–q90 band, q50, a "today" marker and direct end labels.
 (function(){
-const C={txt:"#eceef2",mut:"#9ba3b4",dim:"#6b7386",grid:"rgba(255,255,255,.045)",hist:"#c3c8d2",acc:"#f0a35e",band:"rgba(240,163,94,.13)",edge:"rgba(240,163,94,.45)"};
+const C={txt:"#ededed",mut:"#a1a1a6",dim:"#85858b",grid:"rgba(237,237,237,.05)",hist:"#c8c8cc",acc:"#f0a35e",band:"rgba(240,163,94,.13)",edge:"rgba(240,163,94,.45)"};
 const money=v=>"$"+(+v).toFixed(2);
 const today={id:"today",beforeDatasetsDraw(c,_,o){const i=o.index;if(i==null)return;const {ctx,chartArea:a,scales:{x}}=c,px=x.getPixelForValue(i);
   ctx.save();ctx.fillStyle="rgba(255,255,255,.022)";ctx.fillRect(px,a.top,a.right-px,a.bottom-a.top);
   ctx.strokeStyle="rgba(255,255,255,.18)";ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(px,a.top);ctx.lineTo(px,a.bottom);ctx.stroke();
-  ctx.setLineDash([]);ctx.font="500 11px Inter,system-ui,sans-serif";ctx.fillStyle=C.mut;ctx.textAlign="left";
+  ctx.setLineDash([]);ctx.font="500 11px Geist,system-ui,sans-serif";ctx.fillStyle=C.mut;ctx.textAlign="left";
   ctx.fillText("Today",px+6,a.top+12);ctx.fillStyle=C.dim;ctx.fillText("Forecast",px+6,a.top+26);ctx.restore()}};
-const ends={id:"ends",afterDatasetsDraw(c){const {ctx,chartArea:a}=c;ctx.save();ctx.font="500 11px Inter,system-ui,sans-serif";ctx.textAlign="left";ctx.textBaseline="middle";
+const ends={id:"ends",afterDatasetsDraw(c){const {ctx,chartArea:a}=c;ctx.save();ctx.font="500 11px 'Geist Mono',ui-monospace,monospace";ctx.textAlign="left";ctx.textBaseline="middle";
   const ys=[];c.data.datasets.forEach((d,k)=>{if(!d.endLabel)return;const m=c.getDatasetMeta(k);let j=d.data.length-1;while(j>=0&&d.data[j]==null)j--;if(j<0)return;
     const p=m.data[j];let y=p.y;ys.forEach(q=>{if(Math.abs(q-y)<13)y=q+(y>=q?13:-13)});ys.push(y);
     ctx.fillStyle=d.endColor||d.borderColor;ctx.fillText(d.endLabel+" "+money(d.data[j]),a.right+8,y)});ctx.restore()}};
@@ -22,8 +22,8 @@ window.fanChart=function(el,{labels,history,q10,q50,q90,compact}){
     options:{spanGaps:true,responsive:true,maintainAspectRatio:false,animation:false,layout:{padding:{right:compact?64:76,top:4}},
       interaction:{mode:"index",intersect:false},
       plugins:{today:{index:H-1},legend:{display:false},
-        tooltip:{backgroundColor:"#0f131a",borderColor:"#2f3746",borderWidth:1,titleColor:C.txt,bodyColor:C.mut,padding:10,boxPadding:4,usePointStyle:true,
+        tooltip:{backgroundColor:"#0f0f10",borderColor:"rgba(237,237,237,.14)",titleFont:{family:"Geist Mono",size:11},bodyFont:{family:"Geist Mono",size:12},borderWidth:1,titleColor:C.txt,bodyColor:C.mut,padding:10,boxPadding:4,usePointStyle:true,
           filter:t=>t.raw!=null&&!(t.dataIndex==H-1&&t.datasetIndex>0),callbacks:{label:t=>" "+t.dataset.label+"  "+money(t.raw)}}},
-      scales:{x:{grid:{display:false},border:{color:"#2f3746"},ticks:{color:C.dim,maxTicksLimit:compact?4:7,maxRotation:0,font:{size:11}}},
-        y:{grid:{color:C.grid},border:{display:false},ticks:{color:C.dim,maxTicksLimit:5,font:{size:11},callback:v=>"$"+(+v).toFixed(2)}}}}})};
+      scales:{x:{grid:{display:false},border:{color:"rgba(237,237,237,.12)"},ticks:{color:C.dim,maxTicksLimit:compact?4:7,maxRotation:0,font:{family:"Geist Mono",size:11}}},
+        y:{grid:{color:C.grid},border:{display:false},ticks:{color:C.dim,maxTicksLimit:5,font:{family:"Geist Mono",size:11},callback:v=>"$"+(+v).toFixed(2)}}}}})};
 })();
