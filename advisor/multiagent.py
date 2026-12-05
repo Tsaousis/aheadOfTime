@@ -128,7 +128,8 @@ def forecast_agent(ch, sid, horizon):
                                 "horizon", "q01", "q05", "q10", "q25", "q50", "q75", "q90", "q95", "q99", "is_backtest"])
         out = {"cutoff": str(cut), "today": float(s.dropna().iloc[-1]),
                **{f"q{int(lv*100):02d}": round(float(q[lv][-1]), 4) for lv in (0.1, 0.5, 0.9)},
-               "path_q50": [round(float(x), 3) for x in q[0.5]]}
+               **{f"path_q{int(lv*100)}": [round(float(x), 3) for x in q[lv]] for lv in (0.1, 0.5, 0.9)},
+               "history": [[str(d.date()), round(float(v), 3)] for d, v in s.dropna().iloc[-90:].items()]}
         a.update(output=out)
         save(ch, "forecast", sid, out)
         return out
@@ -157,6 +158,11 @@ def critic(ch, sid, fc):
         return out
 
 
+def scenarios(plan):
+    t = float(plan["sla_threshold_hours"])
+    return [o for o in (0.5, 2.0, 6.0) if o < t] or [round(t / 2, 2)]
+
+
 def pricing(ch, plan):
     with langfuse.start_as_current_observation(name="price-cover", as_type="tool", input=plan) as t:
         out = [rows(ch, "SELECT * FROM v_premium_quote(series_id = {s:String}, n_gpus = {n:UInt32}, horizon_days = "
@@ -164,7 +170,7 @@ def pricing(ch, plan):
                         "spot_share = {p:Float64})",
                     {"s": plan["series_id"], "n": int(plan["n_gpus"]), "h": int(plan["horizon_days"]),
                      "t": float(plan["sla_threshold_hours"]), "o": o, "p": float(plan["spot_share"])})[0]
-               for o in (0.5, 2.0, 7.0)]
+               for o in scenarios(plan)]
         t.update(output=out)
         save(ch, "pricing", plan["series_id"], out)
         return out
@@ -175,13 +181,15 @@ def drafter(ch, request, plan, market, fc, review, quotes, human_notes=None):
         draft = llm("drafter",
                     "You draft the broker's quote for complementary GPU outage/shortage cover (hours below the "
                     "operator SLA threshold; broker earns 5%). Use only the numbers given. quotes_by_outage_hours has "
-                    "one v_premium_quote row per outage-duration scenario (outage_hours 0.5, 2, 7): premium_usd is the "
-                    "premium for that scenario, stressed_loss_p90_usd is the q90 stressed loss. Base case is the 2h "
+                    "one v_premium_quote row per outage-duration scenario below the SLA threshold (0.5, 2, 6 h): "
+                    "premium_usd is the premium for that scenario, stressed_loss_p90_usd the q90 stressed loss, "
+                    "severity_per_failure_usd = lost contract compute + failover cost per failure, p_shortage = "
+                    "Timestral-forecast probability of a GPU shortage (failover at on-demand price). Base case is the 2h "
                     "scenario. Write ONE decision sentence with the range next to it, like 'Quote $P (2h scenario) to "
-                    "cover expected losses; the q90 stressed loss is $S; premium spans $A-$B across 0.5-7h outages'. "
+                    "cover expected losses; the q90 stressed loss is $S; premium spans $A-$B across the outage scenarios'. "
                     "If critic.trusted is false or critic.band_wide is true, say so and recommend a premium above the "
                     "2h quote. Return JSON: decision, recommended_premium_usd, outage_hours_assumed, "
-                    "premium_pct_of_spend, follow human_reviewer_notes where they do not contradict the numbers, range (object premium_0_5h, premium_2h, premium_7h, stressed_loss_p90_2h), "
+                    "premium_pct_of_spend, reply_to_broker (if human_reviewer_notes is non-empty: answer the broker directly and revise decision and recommended_premium_usd toward their request, e.g. a lower outage scenario or less spot share, using only numbers from the input and saying what cover they give up), range (object premium_low_scenario, premium_2h, premium_high_scenario, stressed_loss_p90_2h, p_shortage), "
                     "negotiation_guidance (array), risks (array), needs_human_approval (true).",
                     {"request": request, "plan": plan, "market": market, "forecast": fc, "critic": review,
                      "quotes_by_outage_hours": quotes, "human_reviewer_notes": human_notes or {}})
@@ -215,32 +223,53 @@ def checkpoint(ch, agent, series_id, output, hitl):
         return note
 
 
-def run(request, hitl=False):
+def run(request, hitl=False, on_step=lambda agent, output: None):
     ch = gpu_db()
     with propagate_attributes(trace_name="broker-desk", tags=["multi-agent", "broker-desk"]):
         with langfuse.start_as_current_observation(name="broker-desk", as_type="agent", input={"request": request}) as root:
             notes = {}
             plan = orchestrator_plan(ch, request)
             sid = plan["series_id"]
+            on_step("orchestrator", plan)
             notes["orchestrator"] = checkpoint(ch, "orchestrator", sid, plan, hitl)
             market = data_agent(ch, sid)
+            on_step("data", market)
             notes["data"] = checkpoint(ch, "data", sid, market, hitl)
             fc = forecast_agent(ch, sid, int(plan.get("horizon_days", 30)))
-            notes["forecast"] = checkpoint(ch, "forecast", sid, {k: v for k, v in fc.items() if k != "path_q50"}, hitl)
+            on_step("forecast", fc)
+            notes["forecast"] = checkpoint(ch, "forecast", sid, {k: v for k, v in fc.items() if not k.startswith(("path_", "history"))}, hitl)
             review = critic(ch, sid, fc)
+            on_step("critic", review)
             notes["critic"] = checkpoint(ch, "critic", sid, {k: review[k] for k in ("trusted", "band_wide", "band_width_pct",
                                                                    "min_backtest_coverage_q10_q90", "reason")}, hitl)
             quotes = pricing(ch, plan)
+            on_step("pricing", quotes)
             notes["pricing"] = checkpoint(ch, "pricing", sid, quotes, hitl)
             draft = drafter(ch, request, plan, market, fc, review, quotes, {k: v for k, v in notes.items() if v})
+            on_step("drafter", draft)
             checkpoint(ch, "drafter", sid, draft, hitl)
             if hitl:
                 draft["status"] = "approved_by_human"
             root.update(output={"decision": draft.get("decision"), "status": draft["status"]})
             trace_id, url = langfuse.get_current_trace_id(), langfuse.get_trace_url()
     langfuse.flush()
-    return {"plan": plan, "market": market, "forecast": fc, "critic": review, "quotes": quotes, "draft": draft,
+    return {"request": request, "plan": plan, "market": market, "forecast": fc, "critic": review, "quotes": quotes, "draft": draft,
             "trace_id": trace_id, "trace_url": url}
+
+
+def counter(result, note):
+    """Broker pushes back: re-run the drafter with the broker's note, traced as its own run."""
+    ch = gpu_db()
+    with propagate_attributes(trace_name="broker-counter", tags=["multi-agent", "broker-counter"],
+                              metadata={"parent_trace_id": result["trace_id"]}):
+        with langfuse.start_as_current_observation(name="broker-counter", as_type="agent",
+                                                   input={"note": note, "parent_trace_id": result["trace_id"]}) as root:
+            draft = drafter(ch, result["request"], result["plan"], result["market"], result["forecast"],
+                            result["critic"], result["quotes"], {"broker": note})
+            root.update(output=draft)
+            trace_id, url = langfuse.get_current_trace_id(), langfuse.get_trace_url()
+    langfuse.flush()
+    return {**result, "draft": draft, "trace_id": trace_id, "trace_url": url}
 
 
 def approve(trace_id, approver, approved=True):

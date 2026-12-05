@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>aheadOfTime · broker desk</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0b0d12;--card:#141821;--line:#232a36;--txt:#e7eaf0;--mut:#8b93a5;--acc:#ff7000;--ok:#3ecf8e;--bad:#ff5d5d}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:20px 32px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:14px}
+header h1{margin:0;font-size:20px}header span{color:var(--mut)}header a{margin-left:auto}
+main{display:grid;grid-template-columns:360px 1fr;gap:18px;padding:22px 32px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+h3{margin:0 0 10px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+textarea{width:100%;min-height:90px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0f131a;color:var(--txt);font:inherit}
+button{padding:10px 14px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+button.ok{background:var(--ok)}button.bad{background:var(--bad)}button:disabled{opacity:.4;cursor:default}
+.steps div{padding:7px 0;border-bottom:1px solid var(--line);display:flex;gap:8px}.steps div:last-child{border:0}
+.steps b{min-width:105px}.dot{width:9px;height:9px;border-radius:50%;background:var(--line);margin-top:6px;flex:none}
+.done .dot{background:var(--ok)}.run .dot{background:var(--acc);animation:p 1s infinite}@keyframes p{50%{opacity:.3}}
+.steps small{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--mut);font-weight:500}
+.decision{font-size:17px;line-height:1.5}.status{display:inline-block;padding:3px 9px;border-radius:99px;background:#2a2f3b;font-size:12px;margin-bottom:8px}
+.row{display:flex;gap:8px;margin-top:12px}.row input{flex:1;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0f131a;color:var(--txt)}
+.hist{color:var(--mut);font-size:13px;border-left:2px solid var(--line);padding-left:10px;margin-top:10px}
+a{color:var(--acc)}.muted{color:var(--mut)}
+</style></head><body>
+<header><h1>aheadOfTime broker desk</h1><span>Mistral Large 4 agents + Timestral · the broker approves every quote</span><a href="/">single quote page</a></header>
+<main>
+<section>
+  <div class="card"><h3>Broker request</h3>
+    <textarea id="req">512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot</textarea>
+    <div class="row"><button id="go" onclick="start()">Ask the agents</button></div></div>
+  <div class="card"><h3>Agents</h3><div class="steps" id="steps"></div></div>
+</section>
+<section>
+  <div class="card"><h3>Timestral forecast · $/GPU-h</h3><canvas id="chart" height="110"></canvas><div class="muted" id="critic"></div></div>
+  <div class="card"><h3>Cover quotes by outage scenario</h3><div id="quotes" class="muted">Waiting for the pricing agent…</div></div>
+  <div class="card"><h3>Recommendation</h3><div id="draft" class="muted">Waiting for the drafter…</div>
+    <div class="row"><input id="note" placeholder="Counter-offer or question for the agents, e.g. 'client wants under $120k'">
+      <button id="cnt" onclick="fb('counter')" disabled>Send back</button></div>
+    <div class="row"><button class="ok" id="ok" onclick="fb('approve')" disabled>Approve quote</button>
+      <button class="bad" id="no" onclick="fb('reject')" disabled>Reject</button></div>
+    <div id="hist"></div></div>
+</section></main>
+<script>
+const AG=[["orchestrator","Mistral Large 4 plans the run"],["data","SQL on 58.5M hourly spot rows"],["forecast","Timestral-209M q01–q99"],["critic","held-out backtest + band check"],["pricing","v_premium_quote per scenario"],["drafter","Mistral Large 4 writes the quote"]];
+let jid=null,chart=null,timer=null;const $=id=>document.getElementById(id);const usd=x=>"$"+Math.round(x).toLocaleString();
+function steps(done,running){$("steps").innerHTML=AG.map(([a,d],i)=>`<div class="${done.includes(a)?"done":(running&&i==done.length?"run":"")}"><span class="dot"></span><b>${a}</b><small>${d}</small></div>`).join("")}
+function btns(on){["ok","no","cnt"].forEach(b=>$(b).disabled=!on)}
+async function start(){btns(false);$("go").disabled=true;$("draft").innerHTML='<span class="muted">Waiting for the drafter…</span>';$("hist").innerHTML="";$("quotes").textContent="Waiting for the pricing agent…";
+  const r=await fetch("/api/desk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({request:$("req").value})});
+  jid=(await r.json()).job_id;steps([],true);timer=setInterval(poll,1500)}
+function render(j){const o=Object.fromEntries(j.steps.map(s=>[s.agent,s.output]));steps(Object.keys(o),j.status=="running");
+  if(o.forecast&&!chart)draw(o.forecast);
+  if(o.critic)$("critic").textContent=`Critic: ${o.critic.trusted?"trusted":"NOT trusted"} · band width ${o.critic.band_width_pct}% · backtest q10–q90 coverage ${Math.round(100*o.critic.min_backtest_coverage_q10_q90)}% · ${o.critic.reason||""}`;
+  if(o.pricing)$("quotes").innerHTML=`<table><tr><th>Outage</th><th>Premium</th><th>% of spend</th><th>Stressed loss (q90)</th><th>P(shortage)</th></tr>`+o.pricing.map(q=>`<tr><td>${q.outage_hours} h</td><td><b>${usd(q.premium_usd)}</b></td><td>${(100*q.premium_pct_of_spend).toFixed(1)}%</td><td>${usd(q.stressed_loss_p90_usd)}</td><td>${q.p_shortage!=null?(100*q.p_shortage).toFixed(0)+"%":"–"}</td></tr>`).join("")+"</table>";
+  if(j.result){const d=j.result.draft;$("draft").innerHTML=`<span class="status">${d.status}</span><div class="decision">${d.decision||""}</div>`+(d.reply_to_broker?`<p><b>To the broker:</b> ${d.reply_to_broker}</p>`:"")+
+    [["Negotiation",d.negotiation_guidance],["Risks",d.risks]].filter(x=>x[1]).map(([t,l])=>`<p class="muted"><b>${t}</b></p><ul class="muted">${[].concat(l).map(x=>`<li>${x}</li>`).join("")}</ul>`).join("")+`<a target="_blank" href="${j.result.trace_url}">View this run's Langfuse trace →</a>`;
+    $("hist").innerHTML=(j.history||[]).map(h=>`<div class="hist">Broker: “${h.broker}”<br>Previous: ${h.previous} · <a target="_blank" href="${h.trace_url}">trace</a></div>`).join("")}
+  if(j.status=="error")$("draft").innerHTML=`<span style="color:var(--bad)">Error: ${j.error}</span>`}
+async function poll(){const j=await (await fetch("/api/desk/"+jid)).json();render(j);
+  if(j.status!="running"){clearInterval(timer);$("go").disabled=false;btns(j.status=="awaiting_broker")}}
+function draw(f){const h=f.history||[],n=(f.path_q50||[]).length,t0=new Date(h.length?h[h.length-1][0]:f.cutoff);
+  const fut=[...Array(n)].map((_,i)=>{const d=new Date(t0);d.setDate(d.getDate()+i+1);return d.toISOString().slice(0,10)});
+  const L=[...h.map(x=>x[0]),...fut],pad=Array(h.length).fill(null);
+  chart=new Chart($("chart"),{type:"line",data:{labels:L,datasets:[
+    {label:"history",data:[...h.map(x=>x[1]),...Array(n).fill(null)],borderColor:"#8b93a5",pointRadius:0,borderWidth:1.5},
+    {label:"q90",data:[...pad,...f.path_q90],borderColor:"rgba(255,112,0,.4)",backgroundColor:"rgba(255,112,0,.15)",pointRadius:0,fill:"+1",borderWidth:1},
+    {label:"q10",data:[...pad,...f.path_q10],borderColor:"rgba(255,112,0,.4)",pointRadius:0,borderWidth:1},
+    {label:"q50",data:[...pad,...f.path_q50],borderColor:"#ff7000",pointRadius:0,borderWidth:2}]},
+    options:{plugins:{legend:{labels:{color:"#8b93a5"}}},scales:{x:{ticks:{color:"#8b93a5",maxTicksLimit:8}},y:{ticks:{color:"#8b93a5"}}}}})}
+async function fb(action){btns(false);if(action=="counter")$("draft").innerHTML='<span class="muted">Drafter is re-working the quote with your note…</span>';
+  const j=await (await fetch(`/api/desk/${jid}/feedback`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,note:$("note").value})})).json();
+  $("note").value="";render(j);btns(j.status=="awaiting_broker")}
+steps([],false);
+</script></body></html>

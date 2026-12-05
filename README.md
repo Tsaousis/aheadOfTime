@@ -36,9 +36,11 @@ flowchart LR
 | `pull-market-state` (data) | agent + SQL tools | Last 30 days: price range, hours at the on-demand cap, capacity tension, spot/on-demand ratio | `agent_outputs` |
 | `forecast-price` (forecast) | agent + tool | Timestral-209M on the full daily history; stores all 9 quantiles × horizon | `forecasts` (`run_id = be_desk`), `agent_outputs` |
 | `check-forecast` (critic) | evaluator | Reads the series' held-out backtest coverage and the band width; sets `trusted` | Langfuse scores `critic_trusted`, `forecast_band_width_pct` |
-| `price-cover` (pricing) | tool | Calls `gpu.v_premium_quote` for 0.5, 2 and 7 h outages | `agent_outputs` |
+| `price-cover` (pricing) | tool | Calls `gpu.v_premium_quote` for 0.5, 2 and 6 h outages (v2 pays only outages shorter than the SLA threshold) | `agent_outputs` |
 | `draft-quote` (drafter) | agent + generation | Mistral Large 4 writes the decision sentence with its range, negotiation guidance and risks; status `pending_human_approval` | `agent_outputs` |
-| human approval | — | `advisor.multiagent.approve(trace_id, approver)` records sign-off | `agent_outputs`, Langfuse score `human_approved` |
+| broker (human) | — | Approves, rejects, or sends a counter-note back to the drafter (`counter()`, traced as `broker-counter`) | `agent_outputs`, Langfuse score `human_approved` |
+
+**The broker is the human in the loop.** The desk only *recommends*. In the broker desk page (`/desk`) or over MCP, the broker watches each agent finish, sees the Timestral forecast fan chart, the quote per outage scenario and the critic's verdict, then clicks **Approve**, **Reject**, or sends a counter-note. A counter-note re-runs the drafter with the note as `human_reviewer_notes`; the drafter answers in `reply_to_broker`. Every run and counter has its own Langfuse trace link on the page.
 
 **Human in the loop at every hand-off.** When you run the desk yourself, it pauses after each agent (orchestrator, data, forecast, critic, pricing, drafter) and prints that agent's output. Type `y` to hand off to the next agent, `n` to stop the run, or a free-text note to continue: the drafter receives all notes as `human_reviewer_notes`. Each decision is stored in `gpu.agent_outputs` (`agent = human_review_<step>`) and scored in Langfuse as `human_approved_<step>`. A quote is only `approved_by_human` once the last checkpoint passes; nothing reaches a real broker or startup without it. The automated experiment runs with HITL off (`run(request, hitl=False)`, or `--no-hitl` on the CLI).
 
@@ -62,7 +64,7 @@ Rolling cutoffs from `gpu.backtest_cutoffs`, holdout split, scored in SQL by `gp
 Misses, stated plainly:
 - The q10–q90 band covers about 75% of outcomes, not the nominal 80%. The forecast is slightly overconfident, so the critic widens prices when coverage is low.
 - On the `recent` split at 15–28 days, Timestral and the baseline are about tied.
-- The outage rate inside `v_premium_quote` is a prior from the Llama 3 paper, not measured from our data. The 0.5/2/7 h outage durations are scenarios, not observations.
+- The outage rate inside `v_premium_quote` is a prior from the Llama 3 paper, not measured from our data. The 0.5/2/6 h outage durations are scenarios, not observations.
 - AWS SLA credit levels must be verified for each contract.
 
 Covariates experiment (`ingest/backtest_cov.py`, `run_id = be_209m_cov`): Timestral-209M given 4 past covariates, `hours_at_cap`, `hours_tension`, `spot_to_ondemand` and `dispersion_ratio`, on the same holdout cutoffs.
@@ -113,8 +115,12 @@ uv run python -m advisor.experiment
 # Backtest: 209M + covariates on the holdout cutoffs
 uv run python -m ingest.backtest_cov holdout
 
-# Broker web page (public data layer), then open http://localhost:8000
+# Broker desk (multi-agent, broker approves): http://localhost:8000/desk
+# Single quote page (public data layer):     http://localhost:8000
 uv run uvicorn web.app:app --port 8000
+
+# MCP server (stdio) for LibreChat / Claude / Cursor: tools quote_cover, counter_offer, approve_quote, reject_quote
+uv run python -m advisor.mcp_server
 
 # Refresh the public data layer and Timestral forecasts (default DB)
 uv run python -m ingest.azure && uv run python -m ingest.silicon_data && uv run python -m ingest.incidents
@@ -132,7 +138,8 @@ Venue Wi-Fi blocks port 8443: set `CLICKHOUSE_HOST` to the bare hostname (no `ht
 | `advisor/experiment.py` | Langfuse dataset + experiment with evaluators |
 | `advisor/pricing.py`, `advisor/agent.py` | Pricing engine and single-agent advisor for the broker page |
 | `ingest/` | Public data loaders, feature table, Timestral forecasts, covariates backtest |
-| `web/` | FastAPI and the single-page broker console |
+| `advisor/mcp_server.py` | MCP server exposing the desk to chat clients |
+| `web/` | FastAPI, the broker desk (`desk.html`) and the single quote page (`index.html`) |
 | `data/` | CSV snapshots of the public data and `sla.json` |
 
 ## What was built during the event

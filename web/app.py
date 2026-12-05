@@ -56,3 +56,71 @@ async def get_advice(gpu: str = "H100", gpus: int = 64, provider: str = "nebius"
                      commission: float = 0.05):
     result, url = await run_in_threadpool(advise, gpu, gpus, provider, sla_threshold_h, commission)
     return {**result, "trace_url": url}
+
+
+# --- Multi-agent broker desk: the broker is the human in the loop ---
+import threading
+import uuid
+
+from pydantic import BaseModel
+
+from advisor import multiagent
+
+DESK = Path(__file__).with_name("desk.html")
+JOBS = {}
+
+
+@app.get("/desk")
+def desk():
+    return FileResponse(DESK)
+
+
+class DeskRequest(BaseModel):
+    request: str
+
+
+class Feedback(BaseModel):
+    action: str  # approve | reject | counter
+    note: str = ""
+    broker: str = "broker"
+
+
+def _run_job(job):
+    try:
+        job["result"] = multiagent.run(job["request"],
+                                       on_step=lambda a, o: job["steps"].append({"agent": a, "output": o}))
+        job["status"] = "awaiting_broker"
+    except Exception as e:  # surface agent failures to the page
+        job["status"], job["error"] = "error", str(e)
+
+
+@app.post("/api/desk")
+def desk_run(body: DeskRequest):
+    jid = uuid.uuid4().hex[:8]
+    JOBS[jid] = {"request": body.request, "steps": [], "status": "running", "history": []}
+    threading.Thread(target=_run_job, args=(JOBS[jid],), daemon=True).start()
+    return {"job_id": jid}
+
+
+@app.get("/api/desk/{jid}")
+def desk_status(jid: str):
+    if jid not in JOBS:
+        raise HTTPException(404, "unknown job")
+    return JOBS[jid]
+
+
+@app.post("/api/desk/{jid}/feedback")
+async def desk_feedback(jid: str, fb: Feedback):
+    job = JOBS.get(jid)
+    if not job or "result" not in job:
+        raise HTTPException(409, "run not finished")
+    r = job["result"]
+    if fb.action == "counter":
+        job["history"].append({"broker": fb.note, "previous": r["draft"].get("decision"), "trace_url": r["trace_url"]})
+        job["result"] = await run_in_threadpool(multiagent.counter, r, fb.note)
+    else:
+        approved = fb.action == "approve"
+        await run_in_threadpool(multiagent.approve, r["trace_id"], fb.broker, approved)
+        job["result"]["draft"]["status"] = "approved_by_broker" if approved else "rejected_by_broker"
+        job["status"] = job["result"]["draft"]["status"]
+    return job
