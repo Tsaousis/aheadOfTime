@@ -16,27 +16,27 @@ main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:20p
 .steps .out{color:var(--mut);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
 .steps li.done .dot{background:var(--mut);border-color:var(--mut)}
 .steps li.new{animation:popin .28s ease-out}
-.steps li.run .dot{border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,112,0,.15)}
+.steps li.run .dot{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
 .steps li.run .what::after{content:" · working";color:var(--acc)}
 .rec-head{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .rec-price .k{font-size:12px;color:var(--mut)}
-.rec-price .v{font-size:40px;line-height:1.1;font-weight:600;letter-spacing:-.02em;color:var(--acc);font-variant-numeric:tabular-nums;margin-top:4px}
+.rec-price .v{font-size:44px;line-height:1.1;font-weight:600;letter-spacing:-.025em;color:var(--txt);font-variant-numeric:tabular-nums;margin-top:4px}
 .rec-price .v.idle{color:var(--dim)}
 .rec-price .s{font-size:13px;color:var(--mut);margin-top:4px}
 .actions{margin-left:auto;display:flex;flex-direction:column;gap:8px;min-width:260px}
 .actions .row{display:flex;gap:8px}.actions .row .btn{flex:1}
 .counter{display:flex;gap:8px}.counter input{height:36px}
-.decision{font-size:15px;line-height:1.55;margin:16px 0 0;max-width:72ch}
+.decision{font-size:16px;line-height:1.6;margin:18px 0 0;max-width:68ch;color:var(--txt)}
 .reply{margin-top:12px;padding:10px 12px;border-left:2px solid var(--line2);color:var(--txt);font-size:13px}
 .reply b{font-weight:500;color:var(--mut)}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:16px}
-.cols h4{margin:0 0 6px;font-size:12px;font-weight:500;color:var(--txt)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:20px;font-size:14px}
+.cols h4{margin:0 0 6px;font-size:12px;font-weight:500;letter-spacing:.02em;color:var(--mut)}
 .foot{display:flex;gap:16px;align-items:center;margin-top:16px;font-size:12px;color:var(--mut)}
 .hist{margin-top:12px;font-size:12px;color:var(--mut)}
 .hist div{padding:8px 0;border-top:1px solid var(--line)}
 .chartbox{position:relative;height:300px}.chartbox:not(.on){display:none}
 .critic{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--mut)}
-tr.rec td{color:var(--txt)}tr.rec td:nth-child(2){color:var(--acc);font-weight:600}
+tr.rec td{color:var(--txt);background:var(--acc-soft)}tr.rec td:first-child{box-shadow:inset 2px 0 0 var(--acc);padding-left:12px}tr.rec td:last-child{padding-right:12px}tr.rec td:nth-child(2){font-weight:600}
 tr.rec td:first-child::after{content:"recommended";margin-left:8px;font-size:11px;color:var(--mut)}
 @media (max-width:1100px){main{grid-template-columns:1fr}.side,.main{display:contents}#reqc{order:1}#rec{order:2}#fc{order:3}#qc{order:4}#agc{order:5}.card+.card{margin-top:0}}
 @media (max-width:720px){main{padding:16px;gap:12px}.actions{margin-left:0;width:100%;min-width:0}.cols{grid-template-columns:1fr;gap:12px}.rec-price .v{font-size:34px}.chartbox{height:220px}.hide-sm{display:none}tr.rec td:first-child::after{display:block;margin:0}}
@@ -85,6 +85,7 @@ const AG=[["orchestrator","Plans the run · Mistral Large 4"],["data","SQL on 58
 Chart.defaults.maintainAspectRatio=false;
 let jid=null,chart=null,timer=null,shown=new Set(),counted=null;
 const $=id=>document.getElementById(id),usd=x=>"$"+Math.round(x).toLocaleString("en-US"),pct=(x,d=0)=>(100*x).toFixed(d)+"%";
+const tidy=t=>String(t??"").replace(/\$(\d+(?:\.\d+)?)/g,(_,v)=>"$"+Math.round(+v).toLocaleString("en-US")).replace(/\b(\d+\.\d{2})\d{2,}\b/g,"$1");
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 const n=x=>Number(x);
 function summary(a,o){if(!o)return"";try{switch(a){
@@ -126,8 +127,8 @@ function render(j){const o=Object.fromEntries(j.steps.map(s=>[s.agent,s.output])
     if(q.stressed_loss_p90_usd!=null)$("s-loss").textContent=usd(q.stressed_loss_p90_usd);
     if(q.p_shortage!=null)$("s-pshort").textContent=pct(q.p_shortage);
     $("s-pct").textContent=q.premium_pct_of_spend!=null?n(q.premium_pct_of_spend).toFixed(1)+"%":"—";
-    const L=l=>`<ul class="list">${[].concat(l||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
-    $("draft").innerHTML=`<p class="decision">${esc(d.decision)}</p>`+(d.reply_to_broker?`<div class="reply"><b>Reply to broker</b><br>${esc(d.reply_to_broker)}</div>`:"")+
+    const L=l=>`<ul class="list">${[].concat(l||[]).map(x=>`<li>${esc(tidy(x))}</li>`).join("")}</ul>`;
+    $("draft").innerHTML=`<p class="decision">${esc(tidy(d.decision))}</p>`+(d.reply_to_broker?`<div class="reply"><b>Reply to broker</b><br>${esc(tidy(d.reply_to_broker))}</div>`:"")+
       `<div class="cols">${d.negotiation_guidance?`<div><h4>Negotiation</h4>${L(d.negotiation_guidance)}</div>`:""}${d.risks?`<div><h4>Risks</h4>${L(d.risks)}</div>`:""}</div>`+
       `<div class="foot"><a target="_blank" rel="noopener" href="${esc(j.result.trace_url)}">Langfuse trace ↗</a><span>Recommendation only. Nothing is sent before you approve.</span></div>`+
       ((j.history||[]).length?`<div class="hist">${j.history.map(h=>`<div>You: “${esc(h.broker)}”<br>Previous: ${esc(h.previous)} · <a target="_blank" rel="noopener" href="${esc(h.trace_url)}">trace</a></div>`).join("")}</div>`:"")}
@@ -138,10 +139,10 @@ function draw(f){const h=f.history||[],n=(f.path_q50||[]).length,t0=new Date(h.l
   const fut=[...Array(n)].map((_,i)=>{const d=new Date(t0);d.setDate(d.getDate()+i+1);return d.toISOString().slice(0,10)});
   const L=[...h.map(x=>x[0]),...fut],pad=Array(h.length).fill(null);
   chart=new Chart($("chart"),{type:"line",data:{labels:L,datasets:[
-    {label:"history",data:[...h.map(x=>x[1]),...Array(n).fill(null)],borderColor:"#8b93a5",pointRadius:0,borderWidth:1.5},
-    {label:"q90",data:[...pad,...f.path_q90],borderColor:"rgba(255,112,0,.4)",backgroundColor:"rgba(255,112,0,.15)",pointRadius:0,fill:"+1",borderWidth:1},
-    {label:"q10",data:[...pad,...f.path_q10],borderColor:"rgba(255,112,0,.4)",pointRadius:0,borderWidth:1},
-    {label:"q50",data:[...pad,...f.path_q50],borderColor:"#ff7000",pointRadius:0,borderWidth:2}]},
+    {label:"history",data:[...h.map(x=>x[1]),...Array(n).fill(null)],borderColor:"#aab1bf",pointRadius:0,borderWidth:1.5},
+    {label:"q90",data:[...pad,...f.path_q90],borderColor:"rgba(240,163,94,.5)",backgroundColor:"rgba(240,163,94,.10)",pointRadius:0,fill:"+1",borderWidth:1},
+    {label:"q10",data:[...pad,...f.path_q10],borderColor:"rgba(240,163,94,.5)",pointRadius:0,borderWidth:1},
+    {label:"q50",data:[...pad,...f.path_q50],borderColor:"#f0a35e",pointRadius:0,borderWidth:2}]},
     options:{plugins:{legend:{labels:{color:"#8b93a5"}}},scales:{x:{ticks:{color:"#8b93a5",maxTicksLimit:8}},y:{ticks:{color:"#8b93a5"}}}}})}
 async function fb(action){btns(false);if(action=="counter")$("draft").innerHTML='<p class="decision muted">The drafter is reworking the quote with your note…</p>';
   const j=await (await fetch(`/api/desk/${jid}/feedback`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,note:$("note").value})})).json();

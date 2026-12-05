@@ -12,7 +12,7 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:20p
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .hero{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .hero .k{font-size:12px;color:var(--mut)}
-.hero .v{font-size:40px;line-height:1.1;font-weight:600;letter-spacing:-.02em;color:var(--acc);font-variant-numeric:tabular-nums;margin-top:4px}
+.hero .v{font-size:44px;line-height:1.1;font-weight:600;letter-spacing:-.025em;color:var(--txt);font-variant-numeric:tabular-nums;margin-top:4px}
 .hero .v.idle{color:var(--dim)}
 .hero .s{font-size:13px;color:var(--mut);margin-top:4px}
 .hero .go{margin-left:auto;text-align:right;font-size:12px;color:var(--mut);max-width:240px}
@@ -22,8 +22,8 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:20p
 .grid2 .card+.card{margin-top:0}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:14px}
 .cols h4,.sub{margin:0 0 6px;font-size:12px;font-weight:500;color:var(--txt)}
-.lead{font-size:15px;line-height:1.55;margin:0}
-.lead b{font-weight:600;color:var(--acc)}
+.lead{font-size:16px;line-height:1.6;margin:0;max-width:68ch}
+.lead b{font-weight:600;color:var(--txt);box-shadow:inset 0 -2px 0 var(--acc)}
 .spin{display:inline-block;width:10px;height:10px;border:1.5px solid var(--dim);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;vertical-align:-1px;margin-right:8px}
 @keyframes s{to{transform:rotate(360deg)}}
 .pop{animation:popin .28s ease-out}
@@ -89,9 +89,9 @@ function drawChart(s){
   chart&&chart.destroy();
   chart=new Chart($('chart'),{type:'line',data:{labels,datasets:[
     {label:'History',data:h.map(r=>r[1]),borderColor:'#8b93a5',pointRadius:0,borderWidth:2},
-    {label:'Q90',data:f('q90'),borderColor:'rgba(255,112,0,.6)',backgroundColor:'rgba(255,112,0,.15)',fill:'+2',pointRadius:3,borderDash:[4,3]},
-    {label:'Q50',data:f('q50'),borderColor:'#ff7000',pointRadius:3,borderWidth:2},
-    {label:'Q10',data:f('q10'),borderColor:'rgba(255,112,0,.6)',pointRadius:3,borderDash:[4,3]},
+    {label:'Q90',data:f('q90'),borderColor:'rgba(240,163,94,.55)',backgroundColor:'rgba(240,163,94,.10)',fill:'+2',pointRadius:3,borderDash:[4,3]},
+    {label:'Q50',data:f('q50'),borderColor:'#f0a35e',pointRadius:3,borderWidth:2},
+    {label:'Q10',data:f('q10'),borderColor:'rgba(240,163,94,.55)',pointRadius:3,borderDash:[4,3]},
   ]},options:{spanGaps:true,plugins:{legend:{labels:{color:'#8b93a5'}}},scales:{x:{ticks:{color:'#8b93a5',maxTicksLimit:8},grid:{color:'#1b212c'}},y:{ticks:{color:'#8b93a5',callback:v=>'$'+v},grid:{color:'#1b212c'}}}}});
 }
 function list(a){return a&&a.length?'<ul class="list">'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':''}
