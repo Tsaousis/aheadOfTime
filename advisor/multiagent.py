@@ -22,9 +22,19 @@ from mistralai.client import Mistral  # noqa: E402
 
 MODEL = os.environ.get("MISTRAL_LARGE_MODEL", "mistral-large-4")
 TIMESTRAL = os.environ.get("TIMESTRAL_MODEL", "mistralai/Timestral-209M")
+# Mistral Large 4 list price, USD per token (docs.mistral.ai/inference/pricing): $0.70 in / $2.10 out per 1M.
+PRICE_IN = float(os.environ.get("MISTRAL_LARGE_PRICE_IN", 0.70)) / 1e6
+PRICE_OUT = float(os.environ.get("MISTRAL_LARGE_PRICE_OUT", 2.10)) / 1e6
 RUN_ID = "be_desk"
 QS = (0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99)
 langfuse = get_client()
+
+
+def usage_cost(usage):
+    """Token counts and USD cost for a Langfuse generation, so traces show cost per run."""
+    i, o = usage.prompt_tokens, usage.completion_tokens
+    return {"usage_details": {"input": i, "output": o},
+            "cost_details": {"input": i * PRICE_IN, "output": o * PRICE_OUT}}
 
 
 def gpu_db():
@@ -59,8 +69,7 @@ def llm(name, system, user):
         c = res.choices[0].message.content
         text = c if isinstance(c, str) else "".join(getattr(x, "text", "") or "" for x in c
                                                     if getattr(x, "type", "text") == "text")
-        g.update(output={"role": "assistant", "content": text},
-                 usage_details={"input": res.usage.prompt_tokens, "output": res.usage.completion_tokens})
+        g.update(output={"role": "assistant", "content": text}, **usage_cost(res.usage))
         return json.loads(text)
 
 

@@ -13,6 +13,7 @@ load_dotenv()
 from langfuse import get_client, propagate_attributes  # noqa: E402
 from mistralai.client import Mistral  # noqa: E402
 
+from advisor.multiagent import usage_cost  # noqa: E402
 from advisor.pricing import compute, forecast, outage_stats  # noqa: E402
 from ingest.common import clickhouse, ensure_schema  # noqa: E402
 
@@ -86,7 +87,7 @@ def advise(gpu_model, gpu_count, provider, sla_threshold_h, commission):
                 text, thinking = split_content(res.choices[0].message.content)
                 advice = json.loads(text)
                 gen.update(output={"role": "assistant", "content": text}, metadata={"thinking": thinking},
-                           usage_details={"input": res.usage.prompt_tokens, "output": res.usage.completion_tokens})
+                           **usage_cost(res.usage))
 
             root.update(output={
                 "recommended_monthly_premium_usd": advice.get("recommended_monthly_premium_usd"),
