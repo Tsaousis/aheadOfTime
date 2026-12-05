@@ -109,6 +109,7 @@
       <button class="go" id="go" type="submit">Price it →</button>
     </div>
     <div class="presets" id="presets"></div>
+    <div class="presets"><button type="button" id="replay">↺ Replay last run</button></div>
   </form>
   <div class="pipe" id="pipe" hidden></div>
   <p id="status" role="status" aria-live="polite"></p>
@@ -267,6 +268,13 @@ async function sign(ok){
   if(!r.ok)$('yes').disabled=$('no').disabled=false;
 }
 addEventListener('scroll',()=>document.body.style.setProperty('--y',(scrollY*.25)%56+'px'),{passive:true});
+async function replay(){
+  const r=await fetch('/api/desk/last');
+  if(!r.ok){$('status').textContent='No saved run yet: run the desk once.';return}
+  res=await r.json();$('req').value=res.plan?.request||$('req').value;
+  $('pipe').hidden=false;pipe(AG.map(a=>a[0]),false);$('status').textContent='Replaying the last run';show();
+}
+$('replay').onclick=replay;if(new URLSearchParams(location.search).has('replay'))replay();
 $('yes').onclick=()=>sign(true);$('no').onclick=()=>sign(false);
 </script>
 </body></html>

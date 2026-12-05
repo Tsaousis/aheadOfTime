@@ -14,6 +14,7 @@ from ingest.common import clickhouse
 app = FastAPI(title="aheadOfTime broker console")
 INDEX = Path(__file__).with_name("index.html")
 DESK = Path(__file__).with_name("desk.html")
+LAST_RUN = Path(__file__).with_name("last_run.json")
 PROGRESS: list[str] = []  # shortcut: one desk run at a time, fine for the demo
 
 
@@ -80,7 +81,16 @@ async def desk_run(body: dict):
     r = await run_in_threadpool(multiagent.run, body["request"], False)
     r["chart"] = await run_in_threadpool(_chart, r["plan"]["series_id"])
     # numpy arrays and dates in the agents' outputs are not JSON-native
-    return json.loads(json.dumps(r, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o)))
+    out = json.dumps(r, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
+    LAST_RUN.write_text(out)  # replayed by /api/desk/last, no 2-minute wait while iterating on the page
+    return json.loads(out)
+
+
+@app.get("/api/desk/last")
+def desk_last():
+    if not LAST_RUN.exists():
+        raise HTTPException(404, "no run yet")
+    return json.loads(LAST_RUN.read_text())
 
 
 @app.post("/api/approve")
