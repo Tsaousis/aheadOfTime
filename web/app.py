@@ -19,6 +19,11 @@ def index():
     return FileResponse(INDEX)
 
 
+@app.get("/ui.css")
+def ui_css():
+    return FileResponse(INDEX.with_name("ui.css"), media_type="text/css")
+
+
 @app.get("/api/options")
 def options():
     c = clickhouse()
