@@ -15,7 +15,7 @@ a:hover{text-decoration-color:var(--mut)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em}
 .brand i{width:14px;height:14px;border-radius:3px;background:var(--txt);display:block}
 .nav{display:flex;gap:4px}
-.nav a{padding:6px 10px;border-radius:6px;color:var(--mut);text-decoration:none;font-size:13px}
+.nav a{white-space:nowrap;padding:6px 10px;border-radius:6px;color:var(--mut);text-decoration:none;font-size:13px}
 .nav a:hover{color:var(--txt);background:var(--card)}
 .nav a[aria-current]{color:var(--txt);background:var(--card)}
 .top .note{margin-left:auto;color:var(--mut);font-size:12px}
@@ -72,7 +72,7 @@ ul.list li::marker{color:var(--dim)}
 @keyframes popin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:720px){
-  .top{padding:0 16px;gap:12px}.top .note{display:none}
+  .top{padding:0 12px;gap:8px}.top .note{display:none}.nav a{padding:6px 7px}.brand{font-size:13px;gap:8px}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stat:nth-child(2){border-right:0}.stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
 }
