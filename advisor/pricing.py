@@ -67,8 +67,14 @@ def quote(gpu_model="H100", gpu_count=64, provider="nebius", sla_threshold_h=7.0
           broker_commission_pct=0.05, insurer_margin_pct=0.15):
     client = clickhouse()
     ensure_schema(client)
-    source, q10, q50, q90 = forecast(client, gpu_model)
-    per_month, below, uncovered_h = outage_stats(client, provider, sla_threshold_h)
+    return compute(gpu_model, gpu_count, provider, sla_threshold_h, forecast(client, gpu_model),
+                   outage_stats(client, provider, sla_threshold_h), broker_commission_pct, insurer_margin_pct)
+
+
+def compute(gpu_model, gpu_count, provider, sla_threshold_h, price_forecast, outages,
+            broker_commission_pct=0.05, insurer_margin_pct=0.15):
+    source, q10, q50, q90 = price_forecast
+    per_month, below, uncovered_h = outages
     loss_per_gpu_hour = q90  # failover capacity bought at short notice, priced at the forecast tail
     expected_loss = uncovered_h * gpu_count * loss_per_gpu_hour
     volatility_loading = (q90 - q50) / q50
