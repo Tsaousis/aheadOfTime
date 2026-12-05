@@ -6,8 +6,8 @@
 <style>
   :root{--bg:#000;--p1:#0c0c0c;--p2:#141414;--line:#232323;--txt:#f5f5f0;--mut:#a3a3a0;--dim:#6e6e6a;
         --r1:#e10500;--r2:#fa500f;--r3:#ff8205;--r4:#ffaf00;--r5:#ffd800;--ok:#7ee0a1;--r:4px}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 "Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;min-height:100vh}
+  *{box-sizing:border-box}html{background:#000}
+  body{margin:0;background:transparent;color:var(--txt);font:16px/1.5 "Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;min-height:100vh}
   :focus-visible{outline:2px solid var(--r4);outline-offset:3px}
   .rainbow{display:flex;height:6px}.rainbow i{flex:1}
   .rainbow i:nth-child(1){background:var(--r1)}.rainbow i:nth-child(2){background:var(--r2)}.rainbow i:nth-child(3){background:var(--r3)}.rainbow i:nth-child(4){background:var(--r4)}.rainbow i:nth-child(5){background:var(--r5)}
@@ -72,6 +72,20 @@
   .steps b{font-variant-numeric:tabular-nums}.steps .op{color:var(--mut);font-size:14px}
   .bars div{display:grid;grid-template-columns:140px 1fr 70px;gap:12px;align-items:center;margin:10px 0;font-size:14px;color:var(--mut)}
   .bars i{display:block;height:10px;background:var(--c)}.bars span:last-child{text-align:right;color:var(--txt);font-variant-numeric:tabular-nums}
+  .vs{margin:18px 0 26px}.vs .bars div{grid-template-columns:140px 1fr 64px}
+  .track{position:relative;height:10px;background:#1a1a1a}.track i{height:10px}
+  .target .track::after{content:"";position:absolute;left:80%;top:-16px;bottom:-4px;border-left:2px dashed var(--txt);font-size:10px;color:var(--mut);padding-left:4px;line-height:1}
+  .target div:first-child .track::after{content:"target"}
+  .verdict{margin:6px 0 0;color:var(--mut);font-size:14px}.verdict b{color:var(--txt)}
+  .steps .final b{font-size:22px;color:var(--r4)}code{font-size:13px;color:var(--mut)}
+  body::before{content:"";position:fixed;inset:-20% 0;z-index:-2;pointer-events:none;
+    background:linear-gradient(115deg,var(--r1),var(--r3),var(--r5),var(--r2),var(--r1));background-size:300% 300%;
+    -webkit-mask:linear-gradient(#000 1px,transparent 1px) 0 0/56px 56px,linear-gradient(90deg,#000 1px,transparent 1px) 0 0/56px 56px;
+    mask:linear-gradient(#000 1px,transparent 1px) 0 0/56px 56px,linear-gradient(90deg,#000 1px,transparent 1px) 0 0/56px 56px;
+    opacity:.22;animation:drift 18s ease-in-out infinite alternate;transform:translateY(calc(var(--y,0px) * -1))}
+  body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:radial-gradient(70% 55% at 50% 0%,transparent,#000 85%),radial-gradient(40% 30% at 85% 10%,rgba(250,80,15,.10),transparent)}
+  @keyframes drift{to{background-position:100% 100%}}
   ul{margin:0;padding-left:18px;color:var(--mut)}li{margin:6px 0}
   .legend{display:flex;gap:16px;font-size:12px;color:var(--mut);margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
   .trace{margin-top:20px;font-size:14px;color:var(--dim)}a{color:var(--r4)}
@@ -175,31 +189,47 @@ function chart(c){
   </svg><div class="legend"><span><i style="background:#a3a3a0"></i>Spot price, 90 days</span><span><i style="background:#fa500f"></i>Timestral median</span><span><i style="background:#ffaf00;opacity:.6"></i>q10–q90 band</span></div>`;
 }
 function bars(rows){
-  rows=(rows||[]).filter(r=>!r.split||r.split==='holdout'); if(!rows.length)return '<p class="trace">No backtest rows for this series.</p>';
-  const m=v=>v<=1.5?v*100:v, mx=Math.max(...rows.map(r=>m(+r.mape)||0))||1;
-  return '<div class="bars">'+rows.map(r=>{const t=/209|timestral/i.test(r.run_id+r.model);return `<div style="--c:${t?'var(--r3)':'#3a3a3a'}"><span>${t?'Timestral-209M':'Naive baseline'} error</span><i style="width:${100*m(+r.mape)/mx}%"></i><span>${m(+r.mape).toFixed(1)}%</span></div>`}).join('')
-    +rows.map(r=>{const t=/209|timestral/i.test(r.run_id+r.model);return `<div style="--c:${t?'var(--r5)':'#3a3a3a'}"><span>${t?'Timestral-209M':'Naive baseline'} coverage</span><i style="width:${100*(+r.coverage_q10_q90)}%"></i><span>${pct(100*r.coverage_q10_q90)}</span></div>`}).join('')+'</div><p class="trace">MAPE on a held-out window the model never saw. Coverage: share of real prices inside q10–q90 (target 80%).</p>';
+  rows=(rows||[]).filter(r=>!r.split||r.split==='holdout');
+  const T=rows.find(r=>/209|timestral/i.test(r.run_id+r.model)), N=rows.find(r=>r!==T);
+  if(!T)return '<p class="trace">No backtest for this series.</p>';
+  const m=v=>v==null?null:(+v<=1.5?+v*100:+v);
+  const row=(name,c,v,max,unit)=>v==null?'':`<div style="--c:${c}"><span>${name}</span><span class="track"><i style="width:${100*v/max}%"></i></span><span>${v.toFixed(1)}${unit}</span></div>`;
+  const eT=m(T.mape), eN=m(N?.mape), cT=100*T.coverage_q10_q90, cN=N?100*N.coverage_q10_q90:null, emax=Math.max(eT,eN||0)*1.15;
+  const better=eN?`Timestral is <b>${Math.abs(Math.round(100*(eN-eT)/eN))}% ${eT<=eN?'more':'less'} accurate</b> than the naive baseline`:'';
+  return `<p class="trace" style="margin-top:0">Tested on ${fmt(T.n)} forecasts over a window the model never saw.</p>
+  <div class="vs"><div class="k">Average price error · lower is better</div>
+    <div class="bars">${row('Timestral-209M','var(--r3)',eT,emax,'%')}${row('Naive baseline','#4a4a4a',eN,emax,'%')}</div><p class="verdict">${better}</p></div>
+  <div class="vs"><div class="k">Real prices that landed inside the forecast range · target 80%</div>
+    <div class="bars target">${row('Timestral-209M','var(--r4)',cT,100,'%')}${row('Naive baseline','#4a4a4a',cN,100,'%')}</div>
+    <p class="verdict">${cT>=80?'The range is <b>honest</b>: at least 8 real prices out of 10 fall inside it':'The range is <b>too narrow</b>: fewer than 8 real prices out of 10 fall inside it'}</p></div>`;
 }
 function show(){
   const d=res.draft||{}, c=res.critic||{}, f=res.forecast||{}, p=res.plan||{}, q=res.quotes||[], m=(res.market||{}).last_30d||{};
+  const Tc=(c.backtest_by_series||[]).find(r=>(!r.split||r.split==='holdout')&&/209|timestral/i.test(r.run_id+r.model));
   const base=q.find(r=>+r.outage_hours===2)||q[1]||{};
   $('prem').textContent=usd(d.recommended_premium_usd);
   $('sub').innerHTML=`<b>${fmt(p.n_gpus)} GPUs</b> · ${esc(p.series_id)} · ${fmt(p.horizon_days)} days`+(d.premium_pct_of_spend!=null?` · <b>${fmt(+d.premium_pct_of_spend)}%</b> of compute spend`:'');
   $('chips').innerHTML=[c.trusted?['good','Critic: forecast trusted']:['warn','Critic: forecast not trusted'],
     c.band_wide?['warn',`Wide band ±${Math.round(c.band_width_pct/2)}%, priced toward q90`]:null,
     ['',`Covers outages under ${fmt(p.sla_threshold_hours)} h`]].filter(Boolean).map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join('');
-  $('ring').innerHTML=ring(c.min_backtest_coverage_q10_q90);
+  $('ring').innerHTML=ring(Tc?Tc.coverage_q10_q90:c.min_backtest_coverage_q10_q90);
   $('signed').textContent='Waiting for the underwriter';$('yes').disabled=$('no').disabled=false;
 
-  const steps=[['Price today, per GPU-hour','$'+fmt(f.today),'spot, '+esc(f.cutoff)],
-    ['Timestral median in '+fmt(p.horizon_days)+' days','$'+fmt(f.q50),`q10 $${fmt(f.q10)} · q90 $${fmt(f.q90)}`],
-    ['Expected loss, 2 h outage',usd(base.premium_usd),'base-case premium'],
-    ['Stressed loss at q90',usd(base.stressed_loss_p90_usd),c.band_wide?'used because the band is wide':'tail reference'],
-    ['Recommended premium',usd(d.recommended_premium_usd),'after critic review']];
+  const B=base, E=x=>`<b>${x}</b>`;
+  const chain=[
+    ['Failures expected this month',fmt(B.expected_failures),`${fmt(B.n_gpus)} GPUs × ${fmt(B.horizon_days)} days × Meta’s Llama 3 failure rate`],
+    ['Cost of one failure',usd(B.severity_per_failure_usd),`${fmt(B.uncovered_hours_per_failure)} h uncovered: idle compute ${usd(B.lost_compute_per_failure_usd)} + failover GPUs ${usd(B.failover_per_failure_usd)}`],
+    ['Outage loss',usd(B.outage_expected_loss_usd),`${fmt(B.expected_failures)} × ${usd(B.severity_per_failure_usd)}`],
+    ['+ Price spike loss',usd(B.spike_expected_loss_usd),`Timestral: chance the spot price ends 10% above today, on the ${Math.round(100*B.spot_share)}% on spot`],
+    ['= Expected loss',usd(B.expected_loss_usd),'what we pay out on an average month'],
+    ['Premium',usd(B.premium_usd),`× ${1+B.loading} safety loading ÷ ${1-B.broker_commission} broker commission`],
+    ['Bad month (q90)',usd(B.stressed_loss_p90_usd),`${fmt(B.failures_p90)} failures at Timestral’s q90 price`],
+    ['Recommended premium',usd(d.recommended_premium_usd),c.band_wide?'priced at the bad month: the forecast range is wide':'the critic accepted the base premium'],
+  ];
   $('why').innerHTML=
     card('var(--r3)','Price forecast',`$${fmt(f.today)} → $${fmt(f.q50)}`,chart(res.chart))+
-    card('var(--r4)','How it’s priced',usd(d.recommended_premium_usd),'<div class="steps">'+steps.map(s=>`<div><span>${s[0]}<br><span class="op">${s[2]}</span></span><b>${s[1]}</b></div>`).join('')+'</div>')+
-    card('var(--r5)','Track record',pct(100*(c.min_backtest_coverage_q10_q90||0))+' coverage',bars(c.backtest_by_series))+
+    card('var(--r4)','How it’s priced',usd(d.recommended_premium_usd),'<div class="steps">'+chain.map((s,i)=>`<div class="${i>=chain.length-1?'final':''}"><span>${s[0]}<br><span class="op">${s[2]}</span></span><b>${s[1]}</b></div>`).join('')+'</div><p class="trace">Every line is one column of <code>gpu.v_premium_quote</code>, computed in ClickHouse SQL.</p>')+
+    card('var(--r5)','Track record',Tc?pct(100*Tc.coverage_q10_q90)+' inside range':'–',bars(c.backtest_by_series))+
     card('var(--txt)','Mistral rationale','decision, tips, risks',`<p style="margin-top:0">${esc(d.decision)}</p><div class="k" style="margin:16px 0 6px">Negotiation</div><ul>${(d.negotiation_guidance||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="k" style="margin:16px 0 6px">Risks</div><ul>${(d.risks||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);
 
   const mx=Math.max(...q.map(r=>+r.stressed_loss_p90_usd||+r.premium_usd||0))||1;
@@ -236,6 +266,7 @@ async function sign(ok){
   $('signed').textContent=!r.ok?'Sign-off failed, try again':ok?'Approved · logged in ClickHouse and Langfuse':'Rejected · logged in ClickHouse and Langfuse';
   if(!r.ok)$('yes').disabled=$('no').disabled=false;
 }
+addEventListener('scroll',()=>document.body.style.setProperty('--y',(scrollY*.25)%56+'px'),{passive:true});
 $('yes').onclick=()=>sign(true);$('no').onclick=()=>sign(false);
 </script>
 </body></html>
