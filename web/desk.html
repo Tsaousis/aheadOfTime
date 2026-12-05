@@ -217,10 +217,10 @@ function show(){
 }
 $('form').onsubmit=async e=>{
   e.preventDefault();$('go').disabled=true;$('result').hidden=true;$('pipe').hidden=false;pipe([],true);
-  const since=new Date(Date.now()-2000).toISOString().slice(0,19).replace('T',' '), t0=Date.now();
+  const t0=Date.now();
   const tick=setInterval(async()=>{
     $('status').textContent=`Agents working · ${Math.round((Date.now()-t0)/1000)} s`;
-    try{const r=await fetch('/api/progress?since='+encodeURIComponent(since));if(r.ok)pipe(await r.json(),true)}catch{}
+    try{const r=await fetch('/api/progress');if(r.ok)pipe(await r.json(),true)}catch{}
   },1500);
   try{
     const r=await fetch('/api/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({request:$('req').value})});

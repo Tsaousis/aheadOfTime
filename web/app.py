@@ -14,6 +14,7 @@ from ingest.common import clickhouse
 app = FastAPI(title="aheadOfTime broker console")
 INDEX = Path(__file__).with_name("index.html")
 DESK = Path(__file__).with_name("desk.html")
+PROGRESS: list[str] = []  # shortcut: one desk run at a time, fine for the demo
 
 
 @app.get("/")
@@ -67,8 +68,16 @@ def desk_page():
 
 @app.post("/api/desk")
 async def desk_run(body: dict):
-    from advisor.multiagent import run  # loads Timestral: import only when the desk is used
-    r = await run_in_threadpool(run, body["request"], False)
+    from advisor import multiagent  # loads Timestral: import only when the desk is used
+    PROGRESS.clear()
+    if not getattr(multiagent.save, "tracked", False):
+        orig = multiagent.save
+        def save(ch, agent, *a):  # record each agent hand-off for /api/progress
+            PROGRESS.append(agent)
+            return orig(ch, agent, *a)
+        save.tracked = True
+        multiagent.save = save
+    r = await run_in_threadpool(multiagent.run, body["request"], False)
     r["chart"] = await run_in_threadpool(_chart, r["plan"]["series_id"])
     # numpy arrays and dates in the agents' outputs are not JSON-native
     return json.loads(json.dumps(r, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o)))
@@ -95,10 +104,5 @@ def _chart(sid):
 
 
 @app.get("/api/progress")
-def desk_progress(since: str):
-    """Agents that saved an output since `since` (UTC, from the page): real progress while the desk runs."""
-    from advisor.multiagent import gpu_db, RUN_ID
-    # shortcut: compares the browser's clock with ClickHouse's, fine for a localhost demo
-    return [r[0] for r in gpu_db().query(
-        "SELECT agent FROM agent_outputs WHERE run_id = {r:String} AND made_at >= parseDateTimeBestEffort({t:String}) "
-        "ORDER BY made_at", parameters={"r": RUN_ID, "t": since}).result_rows]
+def desk_progress():
+    return PROGRESS
