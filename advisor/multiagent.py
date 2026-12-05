@@ -7,6 +7,8 @@ import argparse
 import datetime as dt
 import json
 import os
+import time
+from functools import cache
 
 from dotenv import load_dotenv
 
@@ -45,8 +47,15 @@ def llm(name, system, user):
     messages = [{"role": "system", "content": system}, {"role": "user", "content": json.dumps(user, default=str)}]
     with langfuse.start_as_current_observation(name=name, as_type="generation", model=MODEL, input=messages,
                                                model_parameters={"temperature": 0.2}) as g:
-        res = Mistral(api_key=os.environ["MISTRAL_API_KEY"]).chat.complete(
-            model=MODEL, temperature=0.2, response_format={"type": "json_object"}, messages=messages)
+        for attempt in range(4):
+            try:
+                res = Mistral(api_key=os.environ["MISTRAL_API_KEY"]).chat.complete(
+                    model=MODEL, temperature=0.2, response_format={"type": "json_object"}, messages=messages)
+                break
+            except Exception as e:
+                if attempt == 3 or "520" not in str(e) and "429" not in str(e) and "503" not in str(e):
+                    raise
+                time.sleep(20 * (attempt + 1))
         c = res.choices[0].message.content
         text = c if isinstance(c, str) else "".join(getattr(x, "text", "") or "" for x in c
                                                     if getattr(x, "type", "text") == "text")
@@ -56,7 +65,7 @@ def llm(name, system, user):
 
 
 def save(ch, agent, series_id, output):
-    ch.insert("agent_outputs", [[RUN_ID, agent, dt.datetime.utcnow().replace(microsecond=0), series_id,
+    ch.insert("agent_outputs", [[RUN_ID, agent, dt.datetime.now(dt.UTC).replace(tzinfo=None).replace(microsecond=0), series_id,
                                  json.dumps(output, default=str), langfuse.get_current_trace_id()]],
               column_names=["run_id", "agent", "made_at", "series_id", "output_json", "langfuse_trace_id"])
 
@@ -92,8 +101,13 @@ def data_agent(ch, sid):
         return out
 
 
-def forecast_agent(ch, sid, horizon):
+@cache
+def timestral_model():
     from timestral import TimestralForecaster
+    return TimestralForecaster.from_pretrained(TIMESTRAL)
+
+
+def forecast_agent(ch, sid, horizon):
     import pandas as pd
     with langfuse.start_as_current_observation(name="forecast-price", as_type="agent",
                                                input={"series_id": sid, "horizon": horizon, "model": TIMESTRAL}) as a:
@@ -102,11 +116,11 @@ def forecast_agent(ch, sid, horizon):
         s = df.set_index(pd.to_datetime(df["day"]))["price_median"].astype(float).asfreq("D")
         with langfuse.start_as_current_observation(name="timestral-forecast", as_type="tool",
                                                    input={"context_days": len(s), "horizon": horizon}) as t:
-            fc = TimestralForecaster.from_pretrained(TIMESTRAL).forecast(s.to_numpy(np.float32)[None, None, :],
+            fc = timestral_model().forecast(s.to_numpy(np.float32)[None, None, :],
                                                                          prediction_length=horizon)
             q = {lv: np.asarray(fc.quantile(lv)).reshape(-1) for lv in QS}
             t.update(output={f"q{int(lv*100):02d}_h{horizon}": float(q[lv][-1]) for lv in QS})
-        made, cut = dt.datetime.utcnow().replace(microsecond=0), s.index[-1].date()
+        made, cut = dt.datetime.now(dt.UTC).replace(tzinfo=None).replace(microsecond=0), s.index[-1].date()
         ch.insert("forecasts", [[RUN_ID, sid, "timestral", TIMESTRAL.split("-")[-1], made, cut,
                                  cut + dt.timedelta(days=h), h] + [float(q[lv][h - 1]) for lv in QS] + [0]
                                 for h in range(1, horizon + 1)],
@@ -125,9 +139,11 @@ def critic(ch, sid, fc):
         by_series = rows(ch, "SELECT * FROM backtest_scores_by_series WHERE series_id = {s:String}", {"s": sid})
         overall = rows(ch, "SELECT * FROM backtest_scores")
         width = (fc["q90"] - fc["q10"]) / fc["q50"]
-        cover = [r.get("cover_q10_q90_pct") for r in by_series if r.get("cover_q10_q90_pct") is not None]
-        trusted = bool(by_series) and (min(cover) >= 60 if cover else True) and width < 0.6
-        out = {"trusted": trusted, "band_width_pct": round(100 * width, 1), "backtest_by_series": by_series[:12],
+        cover = [float(r["coverage_q10_q90"]) for r in by_series if r.get("coverage_q10_q90") is not None]
+        cover = [c / 100 if c > 1 else c for c in cover]
+        trusted = bool(cover) and min(cover) >= 0.6 and width < 0.6
+        out = {"trusted": trusted, "band_width_pct": round(100 * width, 1),
+               "min_backtest_coverage_q10_q90": min(cover) if cover else None, "backtest_by_series": by_series[:12],
                "backtest_overall": overall[:12],
                "reason": "backtest coverage and band width within limits" if trusted else
                          "no backtest for this series, low q10-q90 coverage or band too wide"}
@@ -189,7 +205,7 @@ def run(request):
 
 def approve(trace_id, approver, approved=True):
     ch = gpu_db()
-    ch.insert("agent_outputs", [[RUN_ID, "human_approval", dt.datetime.utcnow().replace(microsecond=0), "",
+    ch.insert("agent_outputs", [[RUN_ID, "human_approval", dt.datetime.now(dt.UTC).replace(tzinfo=None).replace(microsecond=0), "",
                                  json.dumps({"approved": approved, "approver": approver}), trace_id]],
               column_names=["run_id", "agent", "made_at", "series_id", "output_json", "langfuse_trace_id"])
     langfuse.create_score(trace_id=trace_id, name="human_approved", value=1.0 if approved else 0.0, data_type="NUMERIC",
