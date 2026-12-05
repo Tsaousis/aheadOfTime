@@ -84,3 +84,31 @@ FROM gpu.agent_outputs ORDER BY made_at DESC LIMIT 10;
 ## 7. Service monitoring: storage per table
 
 ![Monitoring](08-monitoring-storage.png)
+
+## 8. Ahead of time: the shortage radar
+
+`gpu.v_shortage_radar` compares the Timestral forecast of shortage hours per day (`hours_at_cap`, run `live_cap`) for the next 14 days with the last 30 days of real data, for the 151 live series. SQL: `data/gpu_dataset/ahead_of_time.sql`.
+
+```sql
+SELECT * FROM gpu.v_shortage_radar WHERE status != 'calm' ORDER BY rise_q90_h DESC;
+```
+
+Top row on 5 Dec 2026: `aws_eu-central-1_L4` (Frankfurt), 2.9 h of shortage per day over the last 30 days, forecast 7.6 h per day (q50) and up to 24 h per day (q90) over the next 14 days: `ALERT: shortage coming`.
+
+## 9. The same cover priced ahead of time
+
+`gpu.v_cover_ahead_of_time` prices one cover three ways: with the shortage rate of the last 30 days (no forecast), with the Timestral forecast (the same result as `gpu.v_premium_quote`), and with an injected scenario. **Row 3 is a simulation (full shortage), not real data.**
+
+```sql
+SELECT pricing_basis, p_shortage, failover_usd_gpu_h, severity_per_failure_usd, premium_usd
+FROM gpu.v_cover_ahead_of_time(series_id = 'aws_eu-central-1_L4', n_gpus = 512, horizon_days = 14,
+                               sla_threshold_hours = 7, outage_hours = 2);
+```
+
+| Pricing basis | P(shortage) | Premium |
+|---|---|---|
+| 1. last 30 days (no forecast) | 0.119 | $11,158 |
+| 2. Timestral forecast | 0.427 | $12,763 |
+| 3. injected scenario (SIMULATED): full shortage | 1.0 | $15,760 |
+
+A desk without the forecast underprices this cover by $1,605 (−13 %) just before the shortage that Timestral sees coming.
