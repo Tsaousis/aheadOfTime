@@ -165,12 +165,18 @@ def _serve_http(host, port):
 
     # Behind a tunnel the Host header is the public hostname, so the localhost-only Host check is turned off.
     mcp.settings.transport_security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
-    app = mcp.streamable_http_app()
-    token = os.environ.get("MCP_TOKEN")
-    if token:
-        app = _bearer(app, token)
-    print(f"Windsurance MCP on http://{host}:{port}{mcp.settings.streamable_http_path}"
-          f" ({'bearer token required' if token else 'NO AUTH: set MCP_TOKEN before exposing it'})", flush=True)
+    token, public = os.environ.get("MCP_TOKEN"), os.environ.get("MCP_PUBLIC_URL")
+    if public:  # OAuth sign-in for Claude Desktop / claude.ai / Le Chat; Bearer MCP_TOKEN still accepted
+        from advisor import mcp_oauth
+        mcp_oauth.install(mcp, public)
+        mode = f"OAuth at {public} ({'GitHub' if os.environ.get('GITHUB_CLIENT_ID') else 'access code = MCP_TOKEN'})"
+        app = mcp.streamable_http_app()
+    else:
+        app = mcp.streamable_http_app()
+        if token:
+            app = _bearer(app, token)
+        mode = "bearer token required" if token else "NO AUTH: set MCP_TOKEN before exposing it"
+    print(f"Windsurance MCP on http://{host}:{port}{mcp.settings.streamable_http_path} ({mode})", flush=True)
     uvicorn.run(app, host=host, port=port)
 
 

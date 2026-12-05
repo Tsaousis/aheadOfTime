@@ -155,6 +155,16 @@ cloudflared tunnel --url http://127.0.0.1:8765
 
 In Le Chat: **Connectors** > **+ Add Connector** > **Custom MCP Connector**, name `windsurance`, server URL `https://<tunnel>.trycloudflare.com/mcp`, auth **Bearer token** = `$MCP_TOKEN`, **Connect**. Enable it in a chat from the tools menu and ask for a quote; Le Chat calls `quote_cover`, then `get_quote` until the agents finish. Keep `approve_quote` / `reject_quote` on manual approval (Connectors > My Connectors > windsurance > Functions).
 
+**Claude Desktop / claude.ai, or Le Chat with OAuth:** these clients sign in with OAuth, so start the server with its public URL as well:
+
+```bash
+export MCP_TOKEN=$(openssl rand -hex 16)
+cloudflared tunnel --url http://127.0.0.1:8765          # prints https://<tunnel>.trycloudflare.com
+MCP_PUBLIC_URL=https://<tunnel>.trycloudflare.com uv run python -m advisor.mcp_server --http
+```
+
+Claude: **Settings** > **Connectors** > **Add custom connector**, URL `https://<tunnel>.trycloudflare.com/mcp`, then **Connect**. A Windsurance sign-in page opens; type `$MCP_TOKEN` as the access code. In Le Chat, pick auth **OAuth 2.1** with the same URL (or keep **Bearer token** = `$MCP_TOKEN`). To sign in with GitHub instead, create a GitHub OAuth app with callback `https://<tunnel>.trycloudflare.com/github/callback` and set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_ALLOWED_USERS` (or `GITHUB_ALLOWED_ORG`). Tokens are kept in memory, so clients sign in again after a restart. See `advisor/mcp_oauth.py`.
+
 `--host`, `--port` (or `MCP_HOST`, `MCP_PORT`) change the bind address. Without `MCP_TOKEN` the endpoint is open. While the tunnel runs, anyone with the URL (and token) can run quotes on your Mistral, ClickHouse and Langfuse keys; stop the tunnel after the demo.
 
 ## Repo map
