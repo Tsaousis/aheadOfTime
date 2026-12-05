@@ -54,6 +54,8 @@ Request: *"512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half
 | 2 h | $150,397 | $253,639 | 25% |
 | 6 h | $339,563 | $493,805 | 25% |
 
+Latency 80 s, cost $0.026 per run (Mistral Large 4 at $0.70 / $2.10 per 1M input / output tokens: orchestrator 3.3k tokens, drafter 13.4k; [cost trace](https://cloud.langfuse.com/project/cmxaenlig00uead0gupt1liwh/traces/73d26ee1551dd6d939dc5169aeec65df)).
+
 Series `aws_us-east-1_H100`, critic `trusted`, forecast band width 76.3%. Decision: *"Quote $150,397 (2h scenario) to cover expected losses; the q90 stressed loss is $253,639; the critic band is wide, so recommend a premium above the 2h quote."*
 
 ## Data (ClickHouse)
