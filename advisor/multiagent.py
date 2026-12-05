@@ -197,7 +197,7 @@ def drafter(ch, request, plan, market, fc, review, quotes, human_notes=None):
                     "scenario. Write ONE decision sentence with the range next to it, like 'Quote $P (2h scenario) to "
                     "cover expected losses; the q90 stressed loss is $S; premium spans $A-$B across the outage scenarios'. "
                     "If critic.trusted is false or critic.band_wide is true, say so and recommend a premium above the "
-                    "2h quote. Return JSON: decision, recommended_premium_usd, outage_hours_assumed, "
+                    "2h quote. Write for a broker in plain English: never print field names (critic.band_wide, p_shortage, q90 as a key), round dollars to whole numbers and percentages to one decimal. Return JSON: decision, recommended_premium_usd, outage_hours_assumed, "
                     "premium_pct_of_spend, reply_to_broker (if human_reviewer_notes is non-empty: answer the broker directly and revise decision and recommended_premium_usd toward their request, e.g. a lower outage scenario or less spot share, using only numbers from the input and saying what cover they give up), range (object premium_low_scenario, premium_2h, premium_high_scenario, stressed_loss_p90_2h, p_shortage), "
                     "negotiation_guidance (array), risks (array), needs_human_approval (true).",
                     {"request": request, "plan": plan, "market": market, "forecast": fc, "critic": review,

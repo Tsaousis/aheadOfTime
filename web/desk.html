@@ -4,6 +4,7 @@
 <link rel="preconnect" href="https://rsms.me"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 <link rel="stylesheet" href="/ui.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/fan.js"></script>
 <style>
 main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:20px 24px;max-width:1440px;margin:0 auto}
 .side{display:flex;flex-direction:column;gap:16px}.side .card+.card{margin-top:0}
@@ -141,12 +142,7 @@ async function poll(){const j=await (await fetch("/api/desk/"+jid)).json();rende
 function draw(f){const h=f.history||[],n=(f.path_q50||[]).length,t0=new Date(h.length?h[h.length-1][0]:f.cutoff);
   const fut=[...Array(n)].map((_,i)=>{const d=new Date(t0);d.setDate(d.getDate()+i+1);return d.toISOString().slice(0,10)});
   const L=[...h.map(x=>x[0]),...fut],pad=Array(h.length).fill(null);
-  chart=new Chart($("chart"),{type:"line",data:{labels:L,datasets:[
-    {label:"history",data:[...h.map(x=>x[1]),...Array(n).fill(null)],borderColor:"#aab1bf",pointRadius:0,borderWidth:1.5},
-    {label:"q90",data:[...pad,...f.path_q90],borderColor:"rgba(240,163,94,.5)",backgroundColor:"rgba(240,163,94,.10)",pointRadius:0,fill:"+1",borderWidth:1},
-    {label:"q10",data:[...pad,...f.path_q10],borderColor:"rgba(240,163,94,.5)",pointRadius:0,borderWidth:1},
-    {label:"q50",data:[...pad,...f.path_q50],borderColor:"#f0a35e",pointRadius:0,borderWidth:2}]},
-    options:{plugins:{legend:{labels:{color:"#8b93a5"}}},scales:{x:{ticks:{color:"#8b93a5",maxTicksLimit:8}},y:{ticks:{color:"#8b93a5"}}}}})}
+  chart&&chart.destroy();chart=fanChart($("chart"),{labels:L,history:h.map(x=>x[1]),q10:f.path_q10,q50:f.path_q50,q90:f.path_q90})}
 async function fb(action){btns(false);if(action=="counter")$("draft").innerHTML='<p class="decision muted">The drafter is reworking the quote with your note…</p>';
   const j=await (await fetch(`/api/desk/${jid}/feedback`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,note:$("note").value})})).json();
   $("note").value="";render(j);btns(j.status=="awaiting_broker")}

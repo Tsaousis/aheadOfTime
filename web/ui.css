@@ -38,6 +38,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--line2);b
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);color:var(--txt);font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
 .btn:hover:not(:disabled){border-color:var(--mut)}
 .btn:disabled{opacity:.4;cursor:default}
+.btn.primary:disabled{opacity:1;background:var(--raise);border-color:var(--line2);color:var(--mut)}
 .btn.primary{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:600}
 .btn.primary:hover:not(:disabled){background:#f5b47a;border-color:#f5b47a}
 .btn.approve{background:var(--ok);border-color:var(--ok);color:#0b0d12;font-weight:600}

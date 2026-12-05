@@ -4,6 +4,7 @@
 <link rel="preconnect" href="https://rsms.me"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 <link rel="stylesheet" href="/ui.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/fan.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <style>
 html,body{height:100%}body{display:flex;flex-direction:column}
@@ -67,12 +68,7 @@ function render(d){const ev=d.events,lastTool=ev.map(e=>e.type).lastIndexOf("too
   $("msgs").innerHTML=h;ev.forEach((e,i)=>{if(e.type=="tool"&&e.result&&e.name=="quote_cover")draw(i,e.result)});$("log").scrollTop=1e9}
 function draw(i,r){const el=$("c"+i);if(!el)return;const h=r.history||[],p=r.forecast_path,n=p.q50.length,t0=new Date(h.length?h[h.length-1][0]:Date.now());
   const fut=[...Array(n)].map((_,k)=>{const d=new Date(t0);d.setDate(d.getDate()+k+1);return d.toISOString().slice(5,10)}),pad=Array(h.length).fill(null);
-  new Chart(el,{type:"line",data:{labels:[...h.map(x=>x[0].slice(5)),...fut],datasets:[
-    {label:"H100 spot $/GPU-h",data:[...h.map(x=>x[1]),...Array(n).fill(null)],borderColor:"#aab1bf",pointRadius:0,borderWidth:1.5},
-    {label:"q90",data:[...pad,...p.q90],borderColor:"rgba(240,163,94,.5)",backgroundColor:"rgba(240,163,94,.10)",pointRadius:0,fill:"+1",borderWidth:1},
-    {label:"q10",data:[...pad,...p.q10],borderColor:"rgba(240,163,94,.5)",pointRadius:0,borderWidth:1},
-    {label:"Timestral q50",data:[...pad,...p.q50],borderColor:"#f0a35e",pointRadius:0,borderWidth:2}]},
-    options:{animation:false,plugins:{legend:{labels:{color:"#8b93a5",boxWidth:10,filter:x=>!["q10"].includes(x.text)}}},scales:{x:{ticks:{color:"#8b93a5",maxTicksLimit:8},grid:{color:"#1a1f29"}},y:{ticks:{color:"#8b93a5"},grid:{color:"#1a1f29"}}}}})}
+  fanChart(el,{labels:[...h.map(x=>x[0].slice(5)),...fut],history:h.map(x=>x[1]),q10:p.q10,q50:p.q50,q90:p.q90,compact:true})}
 async function poll(){const d=await (await fetch("/api/chat/"+cid)).json();render(d);if(!d.busy)clearInterval(timer)}
 $("in").addEventListener("keydown",e=>{if(e.key=="Enter"&&!e.shiftKey)send(e)});
 </script></body></html>

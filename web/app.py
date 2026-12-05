@@ -24,6 +24,11 @@ def ui_css():
     return FileResponse(INDEX.with_name("ui.css"), media_type="text/css")
 
 
+@app.get("/fan.js")
+def fan_js():
+    return FileResponse(INDEX.with_name("fan.js"), media_type="text/javascript")
+
+
 @app.get("/api/options")
 def options():
     c = clickhouse()

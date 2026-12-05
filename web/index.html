@@ -6,6 +6,7 @@
 <link rel="preconnect" href="https://rsms.me"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 <link rel="stylesheet" href="/ui.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/fan.js"></script>
 <style>
 main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:20px 24px;max-width:1440px;margin:0 auto}
 .hint{font-size:12px;color:var(--dim);margin:12px 0 0}
@@ -86,13 +87,8 @@ function drawChart(s){
   const H=Math.max(...s.forecast.map(f=>f.horizon_days));
   const labels=h.map(r=>r[0].slice(0,10)).concat([...Array(H).keys()].map(i=>day(i+1)));
   const f=k=>{const a=Array(h.length+H).fill(null);a[h.length-1]=h[h.length-1][1];s.forecast.forEach(x=>a[h.length-1+x.horizon_days]=x[k]);return a};
-  chart&&chart.destroy();
-  chart=new Chart($('chart'),{type:'line',data:{labels,datasets:[
-    {label:'History',data:h.map(r=>r[1]),borderColor:'#8b93a5',pointRadius:0,borderWidth:2},
-    {label:'Q90',data:f('q90'),borderColor:'rgba(240,163,94,.55)',backgroundColor:'rgba(240,163,94,.10)',fill:'+2',pointRadius:3,borderDash:[4,3]},
-    {label:'Q50',data:f('q50'),borderColor:'#f0a35e',pointRadius:3,borderWidth:2},
-    {label:'Q10',data:f('q10'),borderColor:'rgba(240,163,94,.55)',pointRadius:3,borderDash:[4,3]},
-  ]},options:{spanGaps:true,plugins:{legend:{labels:{color:'#8b93a5'}}},scales:{x:{ticks:{color:'#8b93a5',maxTicksLimit:8},grid:{color:'#1b212c'}},y:{ticks:{color:'#8b93a5',callback:v=>'$'+v},grid:{color:'#1b212c'}}}}});
+  const tail=k=>f(k).slice(h.length);chart&&chart.destroy();
+  chart=fanChart($('chart'),{labels,history:h.map(r=>r[1]),q10:tail('q10'),q50:tail('q50'),q90:tail('q90')});
 }
 function list(a){return a&&a.length?'<ul class="list">'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':''}
 async function run(){
