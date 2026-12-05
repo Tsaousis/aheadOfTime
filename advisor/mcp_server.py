@@ -2,11 +2,17 @@
 
 Run: `uv run python -m advisor.mcp_server` (stdio). Each answer includes the Langfuse trace link.
 """
-from mcp.server.fastmcp import FastMCP
+import io
 
-from advisor import multiagent
+import matplotlib
 
-mcp = FastMCP("aheadOfTime broker desk")
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+from mcp.server.fastmcp import FastMCP, Image  # noqa: E402
+
+from advisor import multiagent  # noqa: E402
+
+mcp = FastMCP("Windsurance")
 RUNS = {}
 
 
@@ -25,14 +31,37 @@ def _summary(r):
     }
 
 
-@mcp.tool()
-def quote_cover(request: str) -> dict:
+
+def _chart(r):
+    """Forecast fan chart (history, Timestral q10-q90 band, q50) as a PNG the chat client renders inline."""
+    fc = r["forecast"]
+    hist = fc.get("history") or []
+    n = len(fc["path_q50"])
+    h = len(hist)
+    fig, ax = plt.subplots(figsize=(8, 3.6), dpi=130)
+    fig.patch.set_facecolor("#0b0d12")
+    ax.set_facecolor("#0b0d12")
+    ax.plot(range(h), [v for _, v in hist], color="#8b93a5", lw=1.4, label="spot $/GPU-h")
+    x = range(h, h + n)
+    ax.fill_between(x, fc["path_q10"], fc["path_q90"], color="#ff7000", alpha=0.18, lw=0, label="Timestral q10-q90")
+    ax.plot(x, fc["path_q50"], color="#ff7000", lw=2, label="Timestral q50")
+    ax.set_title(f"Windsurance forecast - {r['plan']['series_id']}", color="#e7eaf0", loc="left", fontsize=11)
+    ax.tick_params(colors="#8b93a5", labelsize=8)
+    for sp in ax.spines.values():
+        sp.set_color("#232a36")
+    ax.legend(facecolor="#141821", edgecolor="#232a36", labelcolor="#e7eaf0", fontsize=8, loc="upper left")
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", bbox_inches="tight")
+    plt.close(fig)
+    return Image(data=buf.getvalue(), format="png")
+
+def quote_cover(request: str) -> list:
     """Run the multi-agent desk (orchestrator, data, Timestral forecast, critic, pricing, drafter) on a broker
     request in plain English, e.g. '512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot'.
     Returns a recommendation only; nothing is sent until the broker approves."""
     r = multiagent.run(request)
     RUNS[r["trace_id"]] = r
-    return _summary(r)
+    return [_summary(r), _chart(r)]
 
 
 @mcp.tool()
