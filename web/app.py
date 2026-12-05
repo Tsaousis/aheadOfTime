@@ -24,6 +24,16 @@ def ui_css():
     return FileResponse(INDEX.with_name("ui.css"), media_type="text/css")
 
 
+@app.get("/fan.js")
+def fan_js():
+    return FileResponse(INDEX.with_name("fan.js"), media_type="text/javascript")
+
+
+@app.get("/gpu.js")
+def gpu_js():
+    return FileResponse(INDEX.with_name("gpu.js"), media_type="text/javascript")
+
+
 @app.get("/api/options")
 def options():
     c = clickhouse()
@@ -133,3 +143,67 @@ async def desk_feedback(jid: str, fb: Feedback):
 from web.chat import router as chat_router  # noqa: E402
 
 app.include_router(chat_router)
+
+
+# Underwriter page (Windsurance, Siffrein): one figure with its confidence, cards to dig in. Separate from /desk.
+import json  # noqa: E402
+
+UW_PAGE = Path(__file__).with_name("underwriter.html")
+UW_LAST = Path(__file__).with_name("last_run.json")
+UW_PROGRESS: list[str] = []  # shortcut: one underwriter run at a time, fine for the demo
+
+
+@app.get("/underwriter")
+def underwriter():
+    return FileResponse(UW_PAGE)
+
+
+def _uw_chart(sid):
+    ch = multiagent.gpu_db()
+    hist = ch.query("SELECT toString(day), price_median FROM series_daily WHERE series_id = {s:String} "
+                    "AND day > (SELECT max(day) FROM series_daily) - 90 ORDER BY day", parameters={"s": sid}).result_rows
+    band = ch.query("SELECT toString(target_day), q10, q50, q90 FROM forecasts WHERE run_id = {r:String} "
+                    "AND series_id = {s:String} AND made_at = (SELECT max(made_at) FROM forecasts WHERE "
+                    "run_id = {r:String} AND series_id = {s:String}) ORDER BY target_day",
+                    parameters={"r": multiagent.RUN_ID, "s": sid}).result_rows
+    return {"history": [[d, float(v)] for d, v in hist if v == v],  # v == v drops NaN gaps
+            "band": [[d, float(a), float(b), float(c)] for d, a, b, c in band]}
+
+
+@app.post("/api/uw/run")
+async def uw_run(body: DeskRequest):
+    UW_PROGRESS.clear()
+    r = await run_in_threadpool(multiagent.run, body.request, False, lambda agent, _: UW_PROGRESS.append(agent))
+    r["chart"] = await run_in_threadpool(_uw_chart, r["plan"]["series_id"])
+    out = json.dumps(r, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
+    UW_LAST.write_text(out)  # replayed by /api/uw/last, no 2-minute wait while iterating on the page
+    return json.loads(out)
+
+
+@app.get("/api/uw/progress")
+def uw_progress():
+    return UW_PROGRESS
+
+
+@app.get("/api/uw/last")
+def uw_last():
+    if not UW_LAST.exists():
+        raise HTTPException(404, "no run yet")
+    return json.loads(UW_LAST.read_text())
+
+
+@app.post("/api/uw/approve")
+async def uw_approve(body: dict):
+    await run_in_threadpool(multiagent.approve, body["trace_id"], body.get("approver", "underwriter"),
+                            bool(body.get("approved", True)))
+    return {"ok": True}
+
+
+@app.get("/api/uw/backtest")
+def uw_backtest():
+    """Held-out backtest over every series: Timestral-209M against the naive baseline, per horizon."""
+    ch = multiagent.gpu_db()
+    r = ch.query("SELECT model, horizon_bucket, n, mape, coverage_q10_q90, pinball FROM backtest_scores "
+                 "WHERE split = 'holdout' AND (run_id = 'exp_209m' OR model = 'naive_empirical') ORDER BY horizon_bucket")
+    n = ch.query("SELECT uniqExact(series_id) FROM backtest_scores_by_series WHERE run_id = 'exp_209m'").result_rows[0][0]
+    return {"series": n, "rows": [dict(zip(r.column_names, x)) for x in r.result_rows]}

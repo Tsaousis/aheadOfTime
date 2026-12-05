@@ -12,7 +12,8 @@ Team design rules (from `design/design-playbook.md`, the Belief/Elevate design l
 - The product is a recommendation; the broker decides. Approve / Reject / Counter must always be visible next to the quote.
 
 ## Color & type
-- Two base colors + one accent, 60/30/10. Base: near-black `#0b0d12` and card `#141821`; text `#e7eaf0`, muted `#8b93a5`. Accent: Mistral orange `#ff7000`, used only for the recommended premium, the q50 line and the primary action.
+- The palette is the Mistral one from `/underwriter` (tokens in `web/ui.css`; use nothing else). Base: black `#000`, panels `#0c0c0c` / `#141414`, lines `#232323` / `#3a3a3a`. Text `#f5f5f0`, muted `#a3a3a0`, dim `#7a7a76`. Brand ramp: `#e10500` `#fa500f` `#ff8205` `#ffaf00` `#ffd800`, as solid blocks only (5-step top strip, pixel mark, category squares); never as gradient text or gradient buttons. Orange `#ff8205` is the accent (q50 line, recommended row, key word in a headline). Primary buttons are off-white with black text. Ok `#7ee0a1`. Square corners (4px).
+- Type: Inter for UI, Geist Mono for figures, chart labels and meta. Sentence-case labels, no uppercase tracking.
 - Success `#3ecf8e` only for "approved", danger `#ff5d5d` only for "reject".
 - No purple/blue gradients, glows, glossy blobs or emoji labels. Left-align text. Tabular numbers for money.
 

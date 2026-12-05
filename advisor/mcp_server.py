@@ -1,8 +1,15 @@
 """MCP server for the broker desk, so a broker can chat with it from LibreChat / Claude / Cursor.
 
-Run: `uv run python -m advisor.mcp_server` (stdio). Each answer includes the Langfuse trace link.
+Run: `uv run python -m advisor.mcp_server` (stdio, Mistral Vibe CLI / Claude / Cursor), or
+`uv run python -m advisor.mcp_server --http` (Streamable HTTP on http://127.0.0.1:8765/mcp, for Le Chat / Vibe Work
+custom connectors behind an HTTPS tunnel; set MCP_TOKEN to require `Authorization: Bearer <MCP_TOKEN>`).
+Each answer includes the Langfuse trace link.
 """
+import argparse
+import hmac
 import io
+import json
+import os
 import threading
 import uuid
 
@@ -88,11 +95,11 @@ def _wait(jid):
         return {"status": "error", "error": job["error"]}
     r = job["result"]
     RUNS[r["trace_id"]] = r
-    return [_summary(r), _chart(r)]
+    return [json.dumps(_summary(r), default=str), _chart(r)]
 
 
 @mcp.tool()
-def quote_cover(request: str) -> list | dict:
+def quote_cover(request: str):
     """Run the multi-agent desk (orchestrator, data, Timestral forecast, critic, pricing, drafter) on a broker
     request in plain English, e.g. '512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot'.
     A run takes 1-2 minutes: if it returns status 'running', call get_quote with the job_id.
@@ -101,13 +108,13 @@ def quote_cover(request: str) -> list | dict:
 
 
 @mcp.tool()
-def get_quote(job_id: str) -> list | dict:
+def get_quote(job_id: str):
     """Wait for a running Windsurance quote and return it (with the forecast chart) when the agents finish."""
     return _wait(job_id)
 
 
 @mcp.tool()
-def counter_offer(run_id: str, note: str) -> list | dict:
+def counter_offer(run_id: str, note: str):
     """Send the broker's note or counter-offer back to the drafter agent and get a revised recommendation.
     If it returns status 'running', call get_quote with the job_id."""
     return _start(lambda note, on_step: multiagent.counter(RUNS[run_id], note), note)
@@ -135,6 +142,53 @@ def _warm():
         pass
 
 
+def _bearer(app, token):
+    """Reject /mcp requests without `Authorization: Bearer <token>`; other paths (e.g. OAuth discovery) get a 404."""
+    want = f"Bearer {token}".encode()
+
+    async def guarded(scope, receive, send):
+        if scope["type"] == "http" and scope["path"].startswith(mcp.settings.streamable_http_path):
+            got = dict(scope["headers"]).get(b"authorization", b"")
+            if not hmac.compare_digest(got, want):
+                await send({"type": "http.response.start", "status": 401,
+                            "headers": [(b"content-type", b"application/json")]})
+                await send({"type": "http.response.body", "body": b'{"error":"invalid or missing bearer token"}'})
+                return
+        await app(scope, receive, send)
+
+    return guarded
+
+
+def _serve_http(host, port):
+    import uvicorn
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    # Behind a tunnel the Host header is the public hostname, so the localhost-only Host check is turned off.
+    mcp.settings.transport_security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    token, public = os.environ.get("MCP_TOKEN"), os.environ.get("MCP_PUBLIC_URL")
+    if public:  # OAuth sign-in for Claude Desktop / claude.ai / Le Chat; Bearer MCP_TOKEN still accepted
+        from advisor import mcp_oauth
+        mcp_oauth.install(mcp, public)
+        mode = f"OAuth at {public} ({'GitHub' if os.environ.get('GITHUB_CLIENT_ID') else 'access code = MCP_TOKEN'})"
+        app = mcp.streamable_http_app()
+    else:
+        app = mcp.streamable_http_app()
+        if token:
+            app = _bearer(app, token)
+        mode = "bearer token required" if token else "NO AUTH: set MCP_TOKEN before exposing it"
+    print(f"Windsurance MCP on http://{host}:{port}{mcp.settings.streamable_http_path} ({mode})", flush=True)
+    uvicorn.run(app, host=host, port=port)
+
+
 if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--http", action="store_true", default=os.environ.get("MCP_TRANSPORT") == "http",
+                    help="serve Streamable HTTP instead of stdio")
+    ap.add_argument("--host", default=os.environ.get("MCP_HOST", "127.0.0.1"))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("MCP_PORT", 8765)))
+    a = ap.parse_args()
     threading.Thread(target=_warm, daemon=True).start()
-    mcp.run()
+    if a.http:
+        _serve_http(a.host, a.port)
+    else:
+        mcp.run()

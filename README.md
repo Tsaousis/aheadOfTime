@@ -130,8 +130,10 @@ uv run python -m ingest.backtest_cov holdout
 uv run uvicorn web.app:app --port 8000
 
 # Windsurance chat (ChatGPT-style, Mistral Large 4 calls the desk tools): http://localhost:8000/chat
-# MCP server (stdio) for LibreChat / Claude / Cursor: tools quote_cover, counter_offer, approve_quote, reject_quote
+# MCP server (stdio) for Mistral Vibe CLI / Claude / Cursor: tools quote_cover, get_quote, counter_offer, approve_quote, reject_quote
 uv run python -m advisor.mcp_server
+# Same server over Streamable HTTP (http://127.0.0.1:8765/mcp) for Le Chat / Vibe Work, see "Le Chat connector" below
+MCP_TOKEN=change-me uv run python -m advisor.mcp_server --http
 
 # Refresh the public data layer and Timestral forecasts (default DB)
 uv run python -m ingest.azure && uv run python -m ingest.silicon_data && uv run python -m ingest.incidents
@@ -140,6 +142,30 @@ uv run python -m ingest.vast --loop   # Vast.ai snapshot every 5 min
 ```
 
 Venue Wi-Fi blocks port 8443: set `CLICKHOUSE_HOST` to the bare hostname (no `https://`, no `:8443`) and `CLICKHOUSE_PORT=443`. ClickHouse Cloud serves HTTPS on 443 too.
+
+## Le Chat connector (Vibe Work web or desktop app)
+
+Le Chat (Vibe Work, web and the macOS/Windows app) adds custom MCP servers as **Custom MCP Connectors**: a remote **Streamable HTTP** URL over **HTTPS** with a valid certificate, auth none, Bearer token / Basic, or OAuth 2.1. It runs the connector from Mistral's cloud, so a local server must be exposed with a tunnel; the desktop app uses the same connectors as the web app. Adding one is admin-only (on Free/Pro/Student the account owner is admin).
+
+```bash
+export MCP_TOKEN=$(openssl rand -hex 24)
+uv run python -m advisor.mcp_server --http
+cloudflared tunnel --url http://127.0.0.1:8765
+```
+
+In Le Chat: **Connectors** > **+ Add Connector** > **Custom MCP Connector**, name `windsurance`, server URL `https://<tunnel>.trycloudflare.com/mcp`, auth **Bearer token** = `$MCP_TOKEN`, **Connect**. Enable it in a chat from the tools menu and ask for a quote; Le Chat calls `quote_cover`, then `get_quote` until the agents finish. Keep `approve_quote` / `reject_quote` on manual approval (Connectors > My Connectors > windsurance > Functions).
+
+**Claude Desktop / claude.ai, or Le Chat with OAuth:** these clients sign in with OAuth, so start the server with its public URL as well:
+
+```bash
+export MCP_TOKEN=$(openssl rand -hex 16)
+cloudflared tunnel --url http://127.0.0.1:8765          # prints https://<tunnel>.trycloudflare.com
+MCP_PUBLIC_URL=https://<tunnel>.trycloudflare.com uv run python -m advisor.mcp_server --http
+```
+
+Claude: **Settings** > **Connectors** > **Add custom connector**, URL `https://<tunnel>.trycloudflare.com/mcp`, then **Connect**. A Windsurance sign-in page opens; type `$MCP_TOKEN` as the access code. In Le Chat, pick auth **OAuth 2.1** with the same URL (or keep **Bearer token** = `$MCP_TOKEN`). To sign in with GitHub instead, create a GitHub OAuth app with callback `https://<tunnel>.trycloudflare.com/github/callback` and set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_ALLOWED_USERS` (or `GITHUB_ALLOWED_ORG`). Tokens are kept in memory, so clients sign in again after a restart. See `advisor/mcp_oauth.py`.
+
+`--host`, `--port` (or `MCP_HOST`, `MCP_PORT`) change the bind address. Without `MCP_TOKEN` the endpoint is open. While the tunnel runs, anyone with the URL (and token) can run quotes on your Mistral, ClickHouse and Langfuse keys; stop the tunnel after the demo.
 
 ## Repo map
 

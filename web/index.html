@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quick quote · Windsurance</title>
-<link rel="preconnect" href="https://rsms.me"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/ui.css">
+<script src="/gpu.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/fan.js"></script>
 <style>
 main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:20px 24px;max-width:1440px;margin:0 auto}
 .hint{font-size:12px;color:var(--dim);margin:12px 0 0}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .hero{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .hero .k{font-size:12px;color:var(--mut)}
-.hero .v{font-size:44px;line-height:1.1;font-weight:600;letter-spacing:-.025em;color:var(--txt);font-variant-numeric:tabular-nums;margin-top:4px}
+.hero .v{font-size:44px;line-height:1.1;font-weight:600;letter-spacing:-.03em;color:var(--txt);font-variant-numeric:tabular-nums;margin-top:4px}
 .hero .v.idle{color:var(--dim)}
 .hero .s{font-size:13px;color:var(--mut);margin-top:4px}
 .hero .go{margin-left:auto;text-align:right;font-size:12px;color:var(--mut);max-width:240px}
@@ -29,14 +31,24 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:20p
 .pop{animation:popin .28s ease-out}
 @media (max-width:1100px){main{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
 @media (max-width:720px){main{padding:16px;gap:12px}.hero .go{margin-left:0;text-align:left;max-width:none}.hero .v{font-size:34px}.cols{grid-template-columns:1fr}.chartbox{height:220px}}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:32px;align-items:center;max-width:1440px;margin:0 auto;padding:32px 24px 12px}
+.intro .eyebrow{color:var(--acc);margin-bottom:12px}.intro h1{font-size:32px;line-height:1.15;font-weight:600;letter-spacing:-.03em;margin:0 0 12px;max-width:620px;text-wrap:balance}.intro p{color:var(--mut);margin:0;max-width:580px}
+.fleet{padding:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--deep)}.fleet canvas{display:block;width:100%}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;color:var(--mut)}.key span{display:inline-flex;align-items:center;gap:8px}.key i{width:8px;height:8px;display:block}
+@media (max-width:1100px){.intro{grid-template-columns:1fr;padding:24px 16px 4px}.intro h1{font-size:26px}}
 </style>
 </head>
 <body>
+<div class="rainbow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <header class="top">
   <div class="brand"><i></i>Windsurance</div>
-  <nav class="nav"><a href="/chat">Chat</a><a href="/desk">Broker desk</a><a href="/" aria-current="page">Quick quote</a></nav>
-  <span class="note">We cover the GPU outage hours your operator's SLA doesn't.</span>
+  <nav class="nav"><a href="/underwriter">Underwriter</a><a href="/chat">Chat</a><a href="/desk">Broker desk</a><a href="/" aria-current="page">Quick quote</a></nav>
+  <span class="note">Agents recommend. The broker approves every quote.</span>
 </header>
+<section class="intro"><div><div class="eyebrow mono">Outage cover for GPU fleets</div>
+<h1>Your cloud refunds long GPU outages. We cover the short ones</h1>
+<p>Pick a fleet and an operator. Timestral forecasts the GPU price, outage history sets how often it goes down, and you get a monthly premium for the hours the SLA won't refund.</p></div>
+<div class="fleet"><canvas id="fleet" aria-label="GPUs, some going down"></canvas><div class="key mono"><span><i style="background:rgba(245,245,240,.3)"></i>Running</span><span><i style="background:var(--r4)"></i>Short outage · we pay</span><span><i style="background:var(--r1)"></i>Long · SLA refunds</span></div></div></section>
 <main>
   <aside><section class="card"><h2 class="label">Cover request</h2>
     <label class="field"><span>GPU</span><select id="gpu"></select></label>
@@ -45,7 +57,7 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:20p
     <div class="two"><label class="field"><span>SLA deductible (h)</span><input id="sla" type="number" value="7" step="0.5"></label>
       <label class="field"><span>Broker commission</span><input id="comm" type="number" value="0.05" step="0.01"></label></div>
     <button class="btn primary block" id="go">Price cover</button>
-    <p class="hint">Price: Timestral-209M quantiles on the Silicon Data rental index. Outage risk: operator status-page history.</p>
+    <p class="hint">Price: Timestral-209M quantiles on the Silicon Data rental index. Outage risk: operator status page history.</p>
   </section></aside>
   <div>
     <section class="card">
@@ -86,19 +98,14 @@ function drawChart(s){
   const H=Math.max(...s.forecast.map(f=>f.horizon_days));
   const labels=h.map(r=>r[0].slice(0,10)).concat([...Array(H).keys()].map(i=>day(i+1)));
   const f=k=>{const a=Array(h.length+H).fill(null);a[h.length-1]=h[h.length-1][1];s.forecast.forEach(x=>a[h.length-1+x.horizon_days]=x[k]);return a};
-  chart&&chart.destroy();
-  chart=new Chart($('chart'),{type:'line',data:{labels,datasets:[
-    {label:'History',data:h.map(r=>r[1]),borderColor:'#8b93a5',pointRadius:0,borderWidth:2},
-    {label:'Q90',data:f('q90'),borderColor:'rgba(240,163,94,.55)',backgroundColor:'rgba(240,163,94,.10)',fill:'+2',pointRadius:3,borderDash:[4,3]},
-    {label:'Q50',data:f('q50'),borderColor:'#f0a35e',pointRadius:3,borderWidth:2},
-    {label:'Q10',data:f('q10'),borderColor:'rgba(240,163,94,.55)',pointRadius:3,borderDash:[4,3]},
-  ]},options:{spanGaps:true,plugins:{legend:{labels:{color:'#8b93a5'}}},scales:{x:{ticks:{color:'#8b93a5',maxTicksLimit:8},grid:{color:'#1b212c'}},y:{ticks:{color:'#8b93a5',callback:v=>'$'+v},grid:{color:'#1b212c'}}}}});
+  const tail=k=>f(k).slice(h.length);chart&&chart.destroy();
+  chart=fanChart($('chart'),{labels,history:h.map(r=>r[1]),q10:tail('q10'),q50:tail('q50'),q90:tail('q90')});
 }
 function list(a){return a&&a.length?'<ul class="list">'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':''}
 async function run(){
   const qs=new URLSearchParams({gpu:$('gpu').value,gpus:$('gpus').value,provider:$('provider').value,sla_threshold_h:$('sla').value,commission:$('comm').value});
   $('go').disabled=true;$('k-sub').textContent='Pricing…';$('trace').textContent='';
-  $('advice').className='empty';$('advice').innerHTML='<span class="spin"></span>Mistral Large 4 is reviewing the quote…';
+  $('advice').className='empty';$('advice').innerHTML='<span class="skel" style="width:72%"></span><span class="skel" style="width:90%"></span><span class="skel" style="width:58%"></span><span class="muted mono">Mistral Large 4 is reviewing the quote</span>';
   let q,s;
   try{[q,s]=await Promise.all([j('/api/quote?'+qs),j('/api/series?gpu='+$('gpu').value)])}
   catch(e){$('k-sub').textContent='Quote error: '+e.message;$('go').disabled=false;return}
@@ -125,5 +132,7 @@ async function run(){
   $('go').disabled=false;
 }
 $('go').onclick=run; init().then(run);
+
+gpuFleet(document.getElementById("fleet"),{n:256});
 </script>
 </body></html>
