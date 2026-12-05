@@ -1,9 +1,15 @@
 """MCP server for the broker desk, so a broker can chat with it from LibreChat / Claude / Cursor.
 
-Run: `uv run python -m advisor.mcp_server` (stdio). Each answer includes the Langfuse trace link.
+Run: `uv run python -m advisor.mcp_server` (stdio, Mistral Vibe CLI / Claude / Cursor), or
+`uv run python -m advisor.mcp_server --http` (Streamable HTTP on http://127.0.0.1:8765/mcp, for Le Chat / Vibe Work
+custom connectors behind an HTTPS tunnel; set MCP_TOKEN to require `Authorization: Bearer <MCP_TOKEN>`).
+Each answer includes the Langfuse trace link.
 """
+import argparse
+import hmac
 import io
 import json
+import os
 import threading
 import uuid
 
@@ -136,6 +142,47 @@ def _warm():
         pass
 
 
+def _bearer(app, token):
+    """Reject /mcp requests without `Authorization: Bearer <token>`; other paths (e.g. OAuth discovery) get a 404."""
+    want = f"Bearer {token}".encode()
+
+    async def guarded(scope, receive, send):
+        if scope["type"] == "http" and scope["path"].startswith(mcp.settings.streamable_http_path):
+            got = dict(scope["headers"]).get(b"authorization", b"")
+            if not hmac.compare_digest(got, want):
+                await send({"type": "http.response.start", "status": 401,
+                            "headers": [(b"content-type", b"application/json")]})
+                await send({"type": "http.response.body", "body": b'{"error":"invalid or missing bearer token"}'})
+                return
+        await app(scope, receive, send)
+
+    return guarded
+
+
+def _serve_http(host, port):
+    import uvicorn
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    # Behind a tunnel the Host header is the public hostname, so the localhost-only Host check is turned off.
+    mcp.settings.transport_security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    app = mcp.streamable_http_app()
+    token = os.environ.get("MCP_TOKEN")
+    if token:
+        app = _bearer(app, token)
+    print(f"Windsurance MCP on http://{host}:{port}{mcp.settings.streamable_http_path}"
+          f" ({'bearer token required' if token else 'NO AUTH: set MCP_TOKEN before exposing it'})", flush=True)
+    uvicorn.run(app, host=host, port=port)
+
+
 if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--http", action="store_true", default=os.environ.get("MCP_TRANSPORT") == "http",
+                    help="serve Streamable HTTP instead of stdio")
+    ap.add_argument("--host", default=os.environ.get("MCP_HOST", "127.0.0.1"))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("MCP_PORT", 8765)))
+    a = ap.parse_args()
     threading.Thread(target=_warm, daemon=True).start()
-    mcp.run()
+    if a.http:
+        _serve_http(a.host, a.port)
+    else:
+        mcp.run()
