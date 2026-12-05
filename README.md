@@ -15,7 +15,7 @@ flowchart LR
   O --> D[Data agent<br/>SQL on series_daily]
   O --> F[Forecast agent<br/>Timestral-209M]
   F --> C[Critic<br/>backtest_scores]
-  D --> P[Pricing tool<br/>gpu.v_premium_quote<br/>0.5 / 2 / 7 h outages]
+  D --> P[Pricing tool<br/>gpu.v_premium_quote<br/>0.5 / 2 / 6 h outages]
   C --> P
   P --> W[Drafter<br/>Mistral Large 4]
   W --> H{Human approval}
@@ -43,6 +43,18 @@ flowchart LR
 **The broker is the human in the loop.** The desk only *recommends*. In the broker desk page (`/desk`) or over MCP, the broker watches each agent finish, sees the Timestral forecast fan chart, the quote per outage scenario and the critic's verdict, then clicks **Approve**, **Reject**, or sends a counter-note. A counter-note re-runs the drafter with the note as `human_reviewer_notes`; the drafter answers in `reply_to_broker`. Every run and counter has its own Langfuse trace link on the page.
 
 **Human in the loop at every hand-off.** When you run the desk yourself, it pauses after each agent (orchestrator, data, forecast, critic, pricing, drafter) and prints that agent's output. Type `y` to hand off to the next agent, `n` to stop the run, or a free-text note to continue: the drafter receives all notes as `human_reviewer_notes`. Each decision is stored in `gpu.agent_outputs` (`agent = human_review_<step>`) and scored in Langfuse as `human_approved_<step>`. A quote is only `approved_by_human` once the last checkpoint passes; nothing reaches a real broker or startup without it. The automated experiment runs with HITL off (`run(request, hitl=False)`, or `--no-hitl` on the CLI).
+
+## Reference run (used in the video, slides and screenshots)
+
+Request: *"512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot"*, approved by the broker. [Langfuse trace](https://cloud.langfuse.com/project/cmxaenlig00uead0gupt1liwh/traces/f6ab12584a8d8d461f6f31e3626495c9).
+
+| Outage scenario | Premium | Stressed loss (q90) | P(shortage) |
+|---|---|---|---|
+| 0.5 h | $79,459 | $163,576 | 25% |
+| 2 h | $150,397 | $253,639 | 25% |
+| 6 h | $339,563 | $493,805 | 25% |
+
+Series `aws_us-east-1_H100`, critic `trusted`, forecast band width 76.3%. Decision: *"Quote $150,397 (2h scenario) to cover expected losses; the q90 stressed loss is $253,639; the critic band is wide, so recommend a premium above the 2h quote."*
 
 ## Data (ClickHouse)
 
