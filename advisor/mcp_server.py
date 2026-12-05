@@ -3,6 +3,8 @@
 Run: `uv run python -m advisor.mcp_server` (stdio). Each answer includes the Langfuse trace link.
 """
 import io
+import threading
+import uuid
 
 import matplotlib
 
@@ -55,22 +57,57 @@ def _chart(r):
     plt.close(fig)
     return Image(data=buf.getvalue(), format="png")
 
-@mcp.tool()
-def quote_cover(request: str) -> list:
-    """Run the multi-agent desk (orchestrator, data, Timestral forecast, critic, pricing, drafter) on a broker
-    request in plain English, e.g. '512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot'.
-    Returns a recommendation only; nothing is sent until the broker approves."""
-    r = multiagent.run(request)
+JOBS = {}
+WAIT_S = 40
+
+
+def _start(fn, *args):
+    jid = uuid.uuid4().hex[:8]
+    job = JOBS[jid] = {"steps": [], "done": threading.Event()}
+
+    def work():
+        try:
+            job["result"] = fn(*args, on_step=lambda agent, out: job["steps"].append(agent))
+        except Exception as e:  # surfaced to the chat client
+            job["error"] = repr(e)
+        job["done"].set()
+
+    threading.Thread(target=work, daemon=True).start()
+    return _wait(jid)
+
+
+def _wait(jid):
+    job = JOBS[jid]
+    if not job["done"].wait(WAIT_S):
+        return {"status": "running", "job_id": jid, "agents_done": job["steps"],
+                "next_step": f"Still running. Call get_quote with job_id {jid} to wait for the result."}
+    if "error" in job:
+        return {"status": "error", "error": job["error"]}
+    r = job["result"]
     RUNS[r["trace_id"]] = r
     return [_summary(r), _chart(r)]
 
 
 @mcp.tool()
-def counter_offer(run_id: str, note: str) -> dict:
-    """Send the broker's note or counter-offer back to the drafter agent and get a revised recommendation."""
-    r = multiagent.counter(RUNS[run_id], note)
-    RUNS[r["trace_id"]] = r
-    return _summary(r)
+def quote_cover(request: str) -> list | dict:
+    """Run the multi-agent desk (orchestrator, data, Timestral forecast, critic, pricing, drafter) on a broker
+    request in plain English, e.g. '512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot'.
+    A run takes 1-2 minutes: if it returns status 'running', call get_quote with the job_id.
+    Returns a recommendation only; nothing is sent until the broker approves."""
+    return _start(multiagent.run, request)
+
+
+@mcp.tool()
+def get_quote(job_id: str) -> list | dict:
+    """Wait for a running Windsurance quote and return it (with the forecast chart) when the agents finish."""
+    return _wait(job_id)
+
+
+@mcp.tool()
+def counter_offer(run_id: str, note: str) -> list | dict:
+    """Send the broker's note or counter-offer back to the drafter agent and get a revised recommendation.
+    If it returns status 'running', call get_quote with the job_id."""
+    return _start(lambda note, on_step: multiagent.counter(RUNS[run_id], note), note)
 
 
 @mcp.tool()
@@ -87,5 +124,14 @@ def reject_quote(run_id: str, broker: str) -> str:
     return f"rejected by {broker}"
 
 
+def _warm():
+    """Load Timestral once at startup so the first quote is not slowed by the model load."""
+    try:
+        multiagent.timestral_model()
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
+    threading.Thread(target=_warm, daemon=True).start()
     mcp.run()
