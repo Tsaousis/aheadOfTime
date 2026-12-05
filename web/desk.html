@@ -78,14 +78,7 @@
   .target div:first-child .track::after{content:"target"}
   .verdict{margin:6px 0 0;color:var(--mut);font-size:14px}.verdict b{color:var(--txt)}
   .steps .final b{font-size:22px;color:var(--r4)}code{font-size:13px;color:var(--mut)}
-  body::before{content:"";position:fixed;inset:-25%;z-index:-2;pointer-events:none;filter:blur(60px);opacity:.95;
-    background:radial-gradient(45% 38% at 20% 76%,#e10500,transparent 70%),radial-gradient(45% 40% at 42% 80%,#fa500f,transparent 70%),
-      radial-gradient(42% 38% at 64% 78%,#ff8205,transparent 70%),radial-gradient(30% 28% at 80% 70%,#ffaf00,transparent 65%),
-      radial-gradient(16% 14% at 55% 84%,#ffd800,transparent 70%);
-    animation:drift 22s ease-in-out infinite alternate}
-  body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-    background:linear-gradient(180deg,#000 0%,rgba(0,0,0,.85) 28%,rgba(0,0,0,.2) 75%,rgba(0,0,0,0) 100%)}
-  @keyframes drift{0%{transform:translate3d(-4%,2%,0) scale(1)}50%{transform:translate3d(3%,-3%,0) scale(1.08) rotate(2deg)}100%{transform:translate3d(5%,1%,0) scale(1.02) rotate(-2deg)}}
+  #bg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none}
   .pitch{margin:28px 0 44px}
   .pitch h1{font-size:clamp(30px,4.4vw,48px);line-height:1.12;letter-spacing:-.025em;margin:0 0 14px;font-weight:700}
   .pitch h1 span{background:linear-gradient(90deg,var(--r1),var(--r3),var(--r5));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -108,6 +101,7 @@
 </style>
 </head>
 <body>
+<canvas id="bg" aria-hidden="true"></canvas>
 <div class="rainbow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <header>
   <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i></i><i></i><i></i><i></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i></i><i style="background:var(--r1)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r5)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r1)"></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i></span>
@@ -161,6 +155,26 @@
   </div>
 </main>
 <script>
+// Pixel mosaic background: Mistral gradient squares, low alpha, hues drifting slowly
+(()=>{
+  const cv=document.getElementById('bg'), cx=cv.getContext('2d'), S=26, G=3;
+  const stops=[[225,5,0],[250,80,15],[255,130,5],[255,175,0],[255,216,0]];
+  const col=t=>{t=Math.min(.999,Math.max(0,t))*(stops.length-1);const i=Math.floor(t),f=t-i,a=stops[i],b=stops[i+1];return a.map((v,k)=>Math.round(v+(b[k]-v)*f))};
+  let W,H;
+  const size=()=>{const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)};
+  const draw=ms=>{
+    const t=ms/1000;cx.clearRect(0,0,W,H);
+    for(let y=0;y<H;y+=S)for(let x=0;x<W;x+=S){
+      const u=x/W,v=y/H, w=Math.sin(t*.35+u*5+v*3)*.5+Math.sin(t*.22-u*3+v*6)*.5;
+      const [r,g,b]=col(u*.65+(1-v)*.15+w*.12+.1);
+      cx.fillStyle=`rgba(${r},${g},${b},${(.05+.17*v*v+.04*w).toFixed(3)})`;  // faint at the top, warmer at the bottom
+      cx.fillRect(x,y,S-G,S-G);
+    }
+  };
+  size();addEventListener('resize',()=>{size();draw(performance.now())});
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){draw(0);return}
+  let last=0;const loop=ms=>{if(ms-last>80){draw(ms);last=ms}requestAnimationFrame(loop)};requestAnimationFrame(loop);
+})();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const usd=v=>v==null||isNaN(v)?'–':'$'+Math.round(+v).toLocaleString('en-US');
