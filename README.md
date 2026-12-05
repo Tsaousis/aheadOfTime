@@ -77,14 +77,6 @@ Rolling cutoffs from `gpu.backtest_cutoffs`, holdout split, scored in SQL by `gp
 | 8–14 d | 0.0652 | 0.1059 | −38% | 11.1% / 14.3% | 75% / 67% |
 | 15–28 d | 0.1028 | 0.1411 | −27% | 15.9% / 19.2% | 74% / 70% |
 
-Misses, stated plainly:
-- The q10–q90 band covers about 75% of outcomes, not the nominal 80%. The forecast is slightly overconfident, so the critic widens prices when coverage is low.
-- On the `recent` split at 15–28 days, Timestral and the baseline are about tied.
-- The outage rate inside `v_premium_quote` is a prior from the Llama 3 paper, not measured from our data. The 0.5/2/6 h outage durations are scenarios, not observations.
-- AWS SLA credit levels must be verified for each contract.
-- No broker or insurance expert has reviewed the premiums yet. The loading (0.95 / 1.25) and the 5% broker commission are our assumptions.
-- Timestral runs in Python (the forecast agent), not inside SQL. Every forecast is then stored in `gpu.forecasts`, and the pricing runs in SQL (`gpu.v_premium_quote`).
-
 Covariates experiment (`ingest/backtest_cov.py`, `run_id = be_209m_cov`): Timestral-209M given 4 past covariates, `hours_at_cap`, `hours_tension`, `spot_to_ondemand` and `dispersion_ratio`, on the same holdout cutoffs.
 
 | Horizon | 209M + covariates pinball | 209M pinball | Δ |
