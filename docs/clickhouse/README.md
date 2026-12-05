@@ -33,6 +33,8 @@ GROUP BY gpu_model, month ORDER BY gpu_model, month;
 
 `gpu.v_premium_quote` is a parameterized view. It reads the freshest live Timestral price forecast (`be_desk`, Timestral-209M) and the `hours_at_cap` forecast for P(shortage). 512 H100, us-east-1, 30 days, SLA threshold 7 h, 2 h outage: premium $94,583, stressed P90 loss $120,083. Elapsed 101 ms.
 
+This query uses `spot_share = 0` (outage-only cover). The reference run in the main README asks for "half on spot", so it adds the price-spike cover and gives $150,397 for the same 2 h outage.
+
 ```sql
 SELECT outage_hours, premium_usd, premium_usd_gpu_h, premium_pct_of_spot_spend,
        stressed_loss_p90_usd, p_shortage, price_source
