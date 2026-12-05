@@ -64,7 +64,7 @@ The judges ask for: every run traced, at least one scored evaluation, and the co
 
 | table | engine | rows |
 |---|---|---|
-| agent_outputs | SharedMergeTree | 76 |
+| agent_outputs | SharedMergeTree | 97 |
 | availability_by_gpu | SharedMergeTree | 5505 |
 | availability_monthly | SharedMergeTree | 71423 |
 | aws_contract_prices | SharedMergeTree | 1225 |
@@ -72,7 +72,7 @@ The judges ask for: every run traced, at least one scored evaluation, and the co
 | backtest_scores | View | view |
 | backtest_scores_by_series | View | view |
 | features_daily | SharedMergeTree | 168456 |
-| forecasts | SharedMergeTree | 1657535 |
+| forecasts | SharedMergeTree | 1668011 |
 | gpu_instances | SharedMergeTree | 85 |
 | neocloud_weekly | SharedMergeTree | 17578 |
 | outage_priors | SharedMergeTree | 7 |
@@ -268,6 +268,25 @@ Goal: improve the validation forecast. Rule: variants were chosen on the `histor
 | exp_ens | 8-14d | 1029 | 0.06593 | 11.15 | 76.3 |
 
 Runs: `data_validation` = Timestral-28M, full context, no covariates (reference). `exp_209m` = Timestral-209M. `exp_ens` = average of the 28M and 209M quantiles (model `timestral_ens`, size `28M+209M`). `cov_p1090` = 28M + past covariates `price_p10_zone`, `price_p90_zone`. `exp_ctx730` = 28M with the last 730 days only. `exp_log28m` = 28M on log(price).
+
+**FPP-guided covariate tests (recent split, each covariate type alone vs the reference):** `fpp_rel` = related series as past covariates (FPP 10.6: same GPU in the other regions, other GPUs in the same region); `fpp_cap` = capacity signal as past covariates (`hours_at_cap`, `spot_to_ondemand`); `fpp_cal` = known-future calendar indicators (FPP 7.4: day of week, month end). Static categoricals were not tested: Timestral target-encodes a categorical over each series' own context, so a code that is constant within a series carries no information.
+
+| run | horizon | n | pinball | mape_pct | cover_q10_q90_pct |
+|---|---|---|---|---|---|
+| data_validation | 1-7d | 5894 | 0.01601 | 3.42 | 81.7 |
+| fpp_cal | 1-7d | 5894 | 0.01624 | 3.42 | 80.9 |
+| fpp_cap | 1-7d | 5894 | 0.01597 | 3.4 | 81.5 |
+| fpp_rel | 1-7d | 5894 | 0.01625 | 3.45 | 82.1 |
+| data_validation | 15-28d | 11668 | 0.09064 | 15.15 | 77.5 |
+| fpp_cal | 15-28d | 11668 | 0.09183 | 15.35 | 77.5 |
+| fpp_cap | 15-28d | 11668 | 0.09195 | 15.11 | 77.2 |
+| fpp_rel | 15-28d | 11668 | 0.09094 | 15.2 | 77.7 |
+| data_validation | 8-14d | 5886 | 0.04657 | 8.83 | 78.4 |
+| fpp_cal | 8-14d | 5886 | 0.04726 | 8.91 | 78.5 |
+| fpp_cap | 8-14d | 5886 | 0.04664 | 8.79 | 78.4 |
+| fpp_rel | 8-14d | 5886 | 0.04696 | 8.87 | 78.5 |
+
+None of them lowers the pinball loss in any horizon bucket, so no holdout run was made for them. The 7-day seasonal naive baseline (`snaive7`, FPP 5.2) is worse than plain naive everywhere: GPU spot prices have no weekly seasonality.
 
 Findings:
 - The best variant is the 28M + 209M ensemble (`exp_ens`). The gain over the reference is small (pinball 0.3 % to 3.1 % lower; q10–q90 coverage about the same). The covariates give about the same small gain.
