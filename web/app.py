@@ -124,3 +124,7 @@ async def desk_feedback(jid: str, fb: Feedback):
         job["result"]["draft"]["status"] = "approved_by_broker" if approved else "rejected_by_broker"
         job["status"] = job["result"]["draft"]["status"]
     return job
+
+from web.chat import router as chat_router  # noqa: E402
+
+app.include_router(chat_router)

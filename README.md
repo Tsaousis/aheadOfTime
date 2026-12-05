@@ -131,6 +131,7 @@ uv run python -m ingest.backtest_cov holdout
 # Single quote page (public data layer):     http://localhost:8000
 uv run uvicorn web.app:app --port 8000
 
+# Windsurance chat (ChatGPT-style, Mistral Large 4 calls the desk tools): http://localhost:8000/chat
 # MCP server (stdio) for LibreChat / Claude / Cursor: tools quote_cover, counter_offer, approve_quote, reject_quote
 uv run python -m advisor.mcp_server
 
