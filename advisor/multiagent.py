@@ -4,7 +4,9 @@ Orchestrator (Mistral Large 4) plans -> Data agent (SQL) -> Forecast agent (Time
 scores) -> Pricing tool (gpu.v_premium_quote) -> Drafter (Mistral Large 4) -> human approval gate.
 One Langfuse trace per run; every agent output lands in gpu.agent_outputs with the trace id."""
 import argparse
+import contextvars
 import datetime as dt
+import re
 import json
 import os
 import time
@@ -25,6 +27,14 @@ TIMESTRAL = os.environ.get("TIMESTRAL_MODEL", "mistralai/Timestral-209M")
 RUN_ID = "be_desk"
 QS = (0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99)
 langfuse = get_client()
+_on_event = contextvars.ContextVar("on_event", default=None)
+
+
+def emit(kind, **data):
+    """Send a progress event to the live desk view (web/desk.html) when a run is streamed."""
+    cb = _on_event.get()
+    if cb:
+        cb({"kind": kind, "t": time.time(), **data})
 
 
 def gpu_db():
@@ -40,6 +50,8 @@ def rows(ch, sql, params=None):
         out = [dict(zip(r.column_names, [v.isoformat() if hasattr(v, "isoformat") else v for v in row]))
                for row in r.result_rows]
         o.update(output=out[:50], metadata={"rows": len(out)})
+        emit("sql", sql=" ".join(sql.split()), tables=sorted(set(re.findall(r"(?:FROM|JOIN)\s+(\w+)", sql))),
+             rows=len(out))
         return out
 
 
@@ -68,6 +80,7 @@ def save(ch, agent, series_id, output):
     ch.insert("agent_outputs", [[RUN_ID, agent, dt.datetime.now(dt.UTC).replace(tzinfo=None).replace(microsecond=0), series_id,
                                  json.dumps(output, default=str), langfuse.get_current_trace_id()]],
               column_names=["run_id", "agent", "made_at", "series_id", "output_json", "langfuse_trace_id"])
+    emit("done", agent=agent, output=json.loads(json.dumps(output, default=str)))
 
 
 def orchestrator_plan(ch, request):
@@ -126,6 +139,7 @@ def forecast_agent(ch, sid, horizon):
                                 for h in range(1, horizon + 1)],
                   column_names=["run_id", "series_id", "model", "model_size", "made_at", "cutoff", "target_day",
                                 "horizon", "q01", "q05", "q10", "q25", "q50", "q75", "q90", "q95", "q99", "is_backtest"])
+        emit("write", table="forecasts", rows=horizon)
         out = {"cutoff": str(cut), "today": float(s.dropna().iloc[-1]),
                **{f"q{int(lv*100):02d}": round(float(q[lv][-1]), 4) for lv in (0.1, 0.5, 0.9)},
                "path_q50": [round(float(x), 3) for x in q[0.5]]}
@@ -215,23 +229,32 @@ def checkpoint(ch, agent, series_id, output, hitl):
         return note
 
 
-def run(request, hitl=False):
+def run(request, hitl=False, on_event=None):
+    """on_event: optional callback receiving progress dicts (used by the live desk view, /desk)."""
+    _on_event.set(on_event)
     ch = gpu_db()
     with propagate_attributes(trace_name="broker-desk", tags=["multi-agent", "broker-desk"]):
         with langfuse.start_as_current_observation(name="broker-desk", as_type="agent", input={"request": request}) as root:
+            emit("request", request=request)
             notes = {}
+            emit("start", agent="orchestrator")
             plan = orchestrator_plan(ch, request)
             sid = plan["series_id"]
             notes["orchestrator"] = checkpoint(ch, "orchestrator", sid, plan, hitl)
+            emit("start", agent="data")
             market = data_agent(ch, sid)
             notes["data"] = checkpoint(ch, "data", sid, market, hitl)
+            emit("start", agent="forecast")
             fc = forecast_agent(ch, sid, int(plan.get("horizon_days", 30)))
             notes["forecast"] = checkpoint(ch, "forecast", sid, {k: v for k, v in fc.items() if k != "path_q50"}, hitl)
+            emit("start", agent="critic")
             review = critic(ch, sid, fc)
             notes["critic"] = checkpoint(ch, "critic", sid, {k: review[k] for k in ("trusted", "band_wide", "band_width_pct",
                                                                    "min_backtest_coverage_q10_q90", "reason")}, hitl)
+            emit("start", agent="pricing")
             quotes = pricing(ch, plan)
             notes["pricing"] = checkpoint(ch, "pricing", sid, quotes, hitl)
+            emit("start", agent="drafter")
             draft = drafter(ch, request, plan, market, fc, review, quotes, {k: v for k, v in notes.items() if v})
             checkpoint(ch, "drafter", sid, draft, hitl)
             if hitl:
@@ -239,6 +262,7 @@ def run(request, hitl=False):
             root.update(output={"decision": draft.get("decision"), "status": draft["status"]})
             trace_id, url = langfuse.get_current_trace_id(), langfuse.get_trace_url()
     langfuse.flush()
+    emit("finished", trace_id=trace_id, trace_url=url, status=draft["status"])
     return {"plan": plan, "market": market, "forecast": fc, "critic": review, "quotes": quotes, "draft": draft,
             "trace_id": trace_id, "trace_url": url}
 

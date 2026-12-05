@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>aheadOfTime · live desk</title>
+<style>
+  :root{--bg:#0b0d12;--card:#141821;--line:#232a36;--txt:#e7eaf0;--mut:#8b93a5;--acc:#ff7000;--ok:#3ecf8e;--ch:#faff69;--err:#ff5c5c}
+  *{box-sizing:border-box}body{margin:0;font:14px/1.45 Inter,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+  header{padding:16px 28px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}
+  header h1{margin:0;font-size:18px;white-space:nowrap}header .tag{color:var(--mut);white-space:nowrap}
+  header input{flex:1;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:#0f131a;color:var(--txt);font-size:14px}
+  button{padding:9px 16px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+  button.ghost{background:#1f2633;color:var(--txt)}button:disabled{opacity:.45;cursor:default}
+  main{display:grid;grid-template-columns:1fr 380px;gap:16px;padding:16px 28px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  h3{margin:0 0 10px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+  svg{width:100%;height:auto;display:block}
+  .node rect{fill:#0f131a;stroke:var(--line);stroke-width:1.5;transition:stroke .3s,fill .3s}
+  .node text{fill:var(--txt);font-size:13px;font-weight:600;text-anchor:middle;pointer-events:none}
+  .node text.sub{fill:var(--mut);font-size:11px;font-weight:400}
+  .node text.res{fill:var(--ok);font-size:11.5px;font-weight:600}
+  .node{cursor:pointer}
+  .node.running rect{stroke:var(--acc);fill:#1d1610;animation:glow 1s ease-in-out infinite alternate}
+  .node.done rect{stroke:var(--ok)}
+  .node.error rect{stroke:var(--err)}
+  .node.model rect{stroke-dasharray:4 3}
+  .node.table rect{fill:#15160d;stroke:#3a3c22}.node.table text{fill:var(--ch);font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:500}
+  .node.table.hit rect{stroke:var(--ch);fill:#24260f}
+  .node.model.hit rect,.node.lf.hit rect{stroke:var(--acc)}
+  .node.selected rect{stroke-width:3}
+  @keyframes glow{from{filter:drop-shadow(0 0 0 rgba(255,112,0,0))}to{filter:drop-shadow(0 0 10px rgba(255,112,0,.7))}}
+  .edge{fill:none;stroke:#2c3442;stroke-width:2}
+  .edge.on{stroke:var(--ok)}
+  .flash{fill:none;stroke-width:2.5;stroke-dasharray:6 6;animation:flow .5s linear infinite;transition:opacity .6s}
+  @keyframes flow{to{stroke-dashoffset:-12}}
+  .chbox{fill:none;stroke:#3a3c22;stroke-dasharray:3 4}.chlabel{fill:var(--ch);font-size:12px;font-weight:600}
+  #log{height:430px;overflow:auto;font-size:12.5px}
+  .ev{padding:6px 0;border-bottom:1px solid var(--line)}.ev .who{font-weight:600}.ev .tm{color:var(--mut);font-variant-numeric:tabular-nums;margin-right:6px}
+  .ev code{display:block;margin-top:3px;color:var(--ch);font:11.5px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+  .ev.err{color:var(--err)}
+  #detail pre{margin:0;max-height:300px;overflow:auto;font:11.5px/1.4 ui-monospace,Menlo,monospace;color:#c9cfdb;white-space:pre-wrap}
+  .decision{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start}
+  .decision p{margin:0 0 10px;font-size:16px}
+  .chips{display:flex;gap:10px;flex-wrap:wrap}.chip{background:#0f131a;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+  .chip .v{font-size:20px;font-weight:700}.chip .l{color:var(--mut);font-size:11px}.chip.main .v{color:var(--acc)}
+  .muted{color:var(--mut)}a{color:var(--acc)}
+  .status{font-size:12px;color:var(--mut)}.status b{color:var(--txt)}
+  .replay{display:inline-block;padding:1px 8px;border-radius:99px;background:#2a2112;color:var(--acc);font-size:11px;margin-left:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>aheadOfTime</h1><span class="tag">live desk</span>
+  <input id="req" value="Startup needs 512 H100s in us-east-1 for 30 days, operator SLA refunds only outages above 7h, half on spot. Price the cover.">
+  <button id="go">Run live</button><button id="rep" class="ghost">Replay last run</button>
+</header>
+<main>
+  <div>
+    <div class="card"><h3>How a quote is built <span class="status" id="status"></span></h3><svg id="g" viewBox="0 0 1160 520"></svg></div>
+    <div class="card" style="margin-top:16px" id="out"><h3>Quote</h3><div class="muted">Run the desk to get a quote.</div></div>
+  </div>
+  <div>
+    <div class="card"><h3>Live events</h3><div id="log"><div class="muted">SQL queries, model calls and agent outputs appear here as they happen.</div></div></div>
+    <div class="card" style="margin-top:16px" id="detail"><h3>Selected step</h3><div class="muted">Click a box in the graph to see its output.</div></div>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+const usd=v=>v==null||isNaN(v)?'–':'$'+Math.round(+v).toLocaleString('en-US');
+const W=124,H=62;
+const NODES=[
+  // pipeline
+  {id:'request',label:'Broker request',sub:'free text',x:70,y:250},
+  {id:'orchestrator',label:'Orchestrator',sub:'plans the run',x:215,y:250},
+  {id:'data',label:'Data agent',sub:'market state',x:360,y:250},
+  {id:'forecast',label:'Forecast agent',sub:'price quantiles',x:505,y:250},
+  {id:'critic',label:'Critic',sub:'backtest check',x:650,y:250},
+  {id:'pricing',label:'Pricing',sub:'premium per outage',x:795,y:250},
+  {id:'drafter',label:'Drafter',sub:'writes the quote',x:940,y:250},
+  {id:'human',label:'Human approval',sub:'before sending',x:1085,y:250},
+  // models
+  {id:'m1',label:'Mistral Large 4',sub:'LLM',x:215,y:80,cls:'model'},
+  {id:'timestral',label:'Timestral-209M',sub:'forecast model',x:505,y:80,cls:'model'},
+  {id:'m2',label:'Mistral Large 4',sub:'LLM',x:940,y:80,cls:'model'},
+  {id:'langfuse',label:'Langfuse',sub:'1 trace per run',x:1085,y:80,cls:'model lf'},
+  // ClickHouse tables
+  {id:'series_daily',label:'series_daily',x:360,y:440,cls:'table'},
+  {id:'forecasts',label:'forecasts',x:505,y:440,cls:'table'},
+  {id:'backtest_scores',label:'backtest_scores',x:650,y:440,cls:'table'},
+  {id:'v_premium_quote',label:'v_premium_quote',x:795,y:440,cls:'table'},
+  {id:'agent_outputs',label:'agent_outputs',x:1010,y:440,cls:'table'},
+];
+const PIPE=['request','orchestrator','data','forecast','critic','pricing','drafter','human'];
+const MODEL_OF={orchestrator:'m1',forecast:'timestral',drafter:'m2'};
+const TABLE_ALIAS={backtest_scores_by_series:'backtest_scores'};
+const N=Object.fromEntries(NODES.map(n=>[n.id,n]));
+const g=$('g'), outputs={}, nodeEls={}, edgeEls={};
+let current=null, t0=null, traceId=null, es=null, selected=null;
+
+function el(tag,attrs,parent=g){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e}
+function path(a,b){ // smooth curve between two node borders
+  const A=N[a],B=N[b];
+  if(A.y===B.y)return `M${A.x+W/2},${A.y} L${B.x-W/2},${B.y}`;
+  const down=B.y>A.y, y1=A.y+(down?H/2:-H/2), y2=B.y+(down?-H/2:H/2), my=(y1+y2)/2;
+  return `M${A.x},${y1} C${A.x},${my} ${B.x},${my} ${B.x},${y2}`;
+}
+function draw(){
+  el('rect',{x:285,y:395,width:845,height:100,rx:14,class:'chbox'});
+  el('text',{x:298,y:390,class:'chlabel'}).textContent='ClickHouse · gpu database';
+  for(let i=0;i<PIPE.length-1;i++)edgeEls[PIPE[i]]=el('path',{d:path(PIPE[i],PIPE[i+1]),class:'edge'});
+  for(const [a,m] of Object.entries(MODEL_OF))el('path',{d:path(m,a),class:'edge',style:'stroke-dasharray:3 4'});
+  for(const n of NODES){
+    const gr=el('g',{class:'node '+(n.cls||''),transform:`translate(${n.x-W/2},${n.y-H/2})`});
+    el('rect',{width:W,height:n.cls==='table'?40:H,y:n.cls==='table'?11:0,rx:10},gr);
+    if(n.cls==='table'){el('text',{x:W/2,y:36},gr).textContent=n.label}
+    else{el('text',{x:W/2,y:n.sub?26:36},gr).textContent=n.label;if(n.sub)el('text',{x:W/2,y:44,class:'sub'},gr).textContent=n.sub}
+    n.res=el('text',{x:W/2,y:H+18,class:'res'},gr);
+    gr.onclick=()=>select(n.id);
+    nodeEls[n.id]=gr;
+  }
+}
+function setState(id,s){const e=nodeEls[id];if(!e)return;e.classList.remove('running','done','error');if(s)e.classList.add(s)}
+function hit(id){const e=nodeEls[id];if(!e)return;e.classList.add('hit');setTimeout(()=>e.classList.remove('hit'),900)}
+function flash(a,b,color){
+  if(!N[a]||!N[b])return;
+  const p=el('path',{d:path(a,b),class:'flash',stroke:color});
+  setTimeout(()=>p.style.opacity=0,900);setTimeout(()=>p.remove(),1600);
+}
+function result(id,txt){if(N[id]&&N[id].res)N[id].res.textContent=txt}
+function select(id){
+  if(selected)nodeEls[selected]?.classList.remove('selected');
+  selected=id;nodeEls[id]?.classList.add('selected');
+  const o=outputs[id];
+  $('detail').innerHTML=`<h3>Selected step · ${N[id].label}</h3>`+(o?`<pre>${esc(JSON.stringify(o,null,2))}</pre>`:'<div class="muted">No output yet for this step.</div>');
+}
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function log(who,text,code,cls=''){
+  if(t0===null)t0=Date.now();
+  if($('log').querySelector('.muted'))$('log').innerHTML='';
+  const d=document.createElement('div');d.className='ev '+cls;
+  d.innerHTML=`<span class="tm">${((Date.now()-t0)/1000).toFixed(1)}s</span><span class="who">${esc(who)}</span> ${esc(text)}`+(code?`<code>${esc(code)}</code>`:'');
+  $('log').prepend(d);
+}
+function summary(agent,o){
+  try{
+    if(agent==='orchestrator')return `${o.series_id} · ${o.n_gpus} GPUs`;
+    if(agent==='data')return `today $${(+o.last_30d.today).toFixed(2)}/GPU-h`;
+    if(agent==='forecast')return `q50 $${o.q50} · q90 $${o.q90}`;
+    if(agent==='critic')return (o.trusted?'trusted':'not trusted')+` · band ${o.band_width_pct}%`;
+    if(agent==='pricing'){const r=o.find(x=>+x.outage_hours===2)||o[0];return `2h outage: ${usd(r.premium_usd)}`}
+    if(agent==='drafter')return `quote ${usd(o.recommended_premium_usd)}`;
+  }catch(e){}
+  return 'done';
+}
+function onEvent(e){
+  hit('langfuse');
+  if(e.kind==='request'){setState('request','done');outputs.request={request:e.request};result('request','received');log('Broker',e.request)}
+  else if(e.kind==='start'){
+    current=e.agent;setState(e.agent,'running');
+    const i=PIPE.indexOf(e.agent);if(i>0){edgeEls[PIPE[i-1]].classList.add('on');flash(PIPE[i-1],e.agent,'#ff7000')}
+    if(MODEL_OF[e.agent]){hit(MODEL_OF[e.agent]);flash(MODEL_OF[e.agent],e.agent,'#ff7000')}
+    log(N[e.agent].label,'started');
+  }
+  else if(e.kind==='sql'){
+    for(const t0 of e.tables||[]){const t=TABLE_ALIAS[t0]||t0;if(N[t]){hit(t);flash(current,t,'#faff69')}}
+    log(N[current]?.label||'SQL',`query · ${e.rows} rows`,e.sql);
+  }
+  else if(e.kind==='write'){hit(e.table);flash(current,e.table,'#faff69');log(N[current]?.label||'',`wrote ${e.rows} rows to ${e.table}`)}
+  else if(e.kind==='done'){
+    outputs[e.agent]=e.output;
+    if(N[e.agent]){setState(e.agent,'done');result(e.agent,summary(e.agent,e.output))}
+    hit('agent_outputs');flash(e.agent,'agent_outputs','#faff69');
+    log(N[e.agent]?.label||e.agent,'output saved to agent_outputs');
+    if(e.agent==='drafter')showQuote(e.output);
+    if(selected===e.agent)select(e.agent);
+  }
+  else if(e.kind==='finished'){
+    traceId=e.trace_id;edgeEls.drafter.classList.add('on');setState('human','running');result('human','waiting');
+    outputs.langfuse={trace_id:e.trace_id,trace_url:e.trace_url};
+    log('Desk','run finished, waiting for human approval');
+    $('trace').innerHTML=e.trace_url?`<a href="${e.trace_url}" target="_blank">Open the Langfuse trace ↗</a>`:'';
+    $('approve').disabled=!!e.replay;if(e.replay)$('approve').title='Replay: approval disabled';
+    end(e.replay?'replay finished':'finished');
+  }
+  else if(e.kind==='error'){if(current)setState(current,'error');log('Error',e.message,'', 'err');end('failed')}
+}
+function showQuote(d){
+  const r=d.range||{};
+  const path=(outputs.forecast||{}).path_q50||[];
+  $('out').innerHTML=`<h3>Quote · ${esc(d.status||'')}</h3><div class="decision"><div>
+    <p>${esc(d.decision||'')}</p>
+    <div class="chips">
+      <div class="chip main"><div class="v">${usd(d.recommended_premium_usd)}</div><div class="l">recommended premium</div></div>
+      <div class="chip"><div class="v">${usd(r.premium_0_5h)}</div><div class="l">0.5 h outage</div></div>
+      <div class="chip"><div class="v">${usd(r.premium_2h)}</div><div class="l">2 h outage</div></div>
+      <div class="chip"><div class="v">${usd(r.premium_7h)}</div><div class="l">7 h outage</div></div>
+      <div class="chip"><div class="v">${usd(r.stressed_loss_p90_2h)}</div><div class="l">q90 stressed loss (2 h)</div></div>
+    </div>
+    <p style="margin-top:12px;font-size:13px" id="trace"></p>
+    <button id="approve" disabled>Approve and send to broker</button> <span id="appr" class="status"></span>
+  </div><div><h3>Timestral median price path, next ${path.length} days</h3>${spark(path)}</div></div>`;
+  $('approve').onclick=approve;
+}
+function spark(p){
+  if(!p.length)return '<div class="muted">–</div>';
+  const w=320,h=110,lo=Math.min(...p),hi=Math.max(...p),sy=v=>h-8-(v-lo)/((hi-lo)||1)*(h-24);
+  const pts=p.map((v,i)=>`${(i/(p.length-1||1))*w},${sy(v)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" style="max-width:${w}px"><polyline points="${pts}" fill="none" stroke="#ff7000" stroke-width="2"/>
+    <text x="0" y="12" fill="#8b93a5" font-size="11">$${hi.toFixed(2)}</text><text x="0" y="${h}" fill="#8b93a5" font-size="11">$${lo.toFixed(2)}</text></svg>`;
+}
+async function approve(){
+  $('approve').disabled=true;
+  const r=await fetch(`/api/desk/approve?trace_id=${encodeURIComponent(traceId)}&approver=desk-demo`,{method:'POST'});
+  if(r.ok){setState('human','done');result('human','approved');edgeEls.drafter.classList.add('on');hit('agent_outputs');flash('human','agent_outputs','#faff69');hit('langfuse');
+    $('appr').textContent='Approved. Logged in agent_outputs and as a Langfuse score.';log('Human','quote approved')}
+  else{$('appr').textContent='Approval failed: '+await r.text();$('approve').disabled=false}
+}
+function reset(){
+  es&&es.close();t0=null;current=null;traceId=null;for(const k in outputs)delete outputs[k];
+  g.innerHTML='';for(const k in nodeEls)delete nodeEls[k];draw();
+  $('log').innerHTML='';$('out').innerHTML='<h3>Quote</h3><div class="muted">Waiting for the drafter…</div>';
+  $('detail').innerHTML='<h3>Selected step</h3><div class="muted">Click a box in the graph to see its output.</div>';
+}
+function start(replay){
+  reset();$('go').disabled=$('rep').disabled=true;
+  $('status').innerHTML=replay?'<span class="replay">replay of last live run</span>':'· <b>running live</b>';
+  es=new EventSource(`/api/desk/stream?request=${encodeURIComponent($('req').value)}${replay?'&replay=true':''}`);
+  es.onmessage=m=>onEvent(JSON.parse(m.data));
+  es.onerror=()=>{if(es.readyState!==EventSource.CLOSED&&$('go').disabled){es.close();if(!traceId){log('Error','stream closed (no recorded run, or server error)','','err');end('stopped')}}};
+}
+function end(s){es&&es.close();$('go').disabled=$('rep').disabled=false;$('status').innerHTML=$('status').innerHTML.replace('<b>running live</b>',`<b>${s}</b>`)}
+$('go').onclick=()=>start(false);$('rep').onclick=()=>start(true);
+draw();
+</script>
+</body></html>

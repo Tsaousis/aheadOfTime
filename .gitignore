@@ -2,3 +2,4 @@
 .venv/
 __pycache__/
 data/*.csv
+web/desk_last_run.json
