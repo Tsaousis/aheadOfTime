@@ -6,6 +6,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="/fan.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="/gpu.js"></script>
 <style>
 html,body{height:100%}body{display:flex;flex-direction:column}
 main{flex:1;display:flex;flex-direction:column;min-height:0}
@@ -30,17 +31,35 @@ form{padding:12px 0 20px;border-top:1px solid var(--line)}
 .box{display:flex;gap:8px;align-items:flex-end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
 .box:focus-within{border-color:var(--line2)}
 .box textarea{flex:1;background:transparent;border:0;box-shadow:none;min-height:44px;height:44px;resize:none;padding:6px 8px}
-.hello{margin-top:10vh}.hello h1{font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.02em;margin:0 0 8px}.hello p{color:var(--mut);margin:0}
+.hello{margin:6vh 0 8px}.eyebrow{color:var(--acc);margin-bottom:14px}.hello h1{font-size:36px;line-height:1.12;font-weight:600;letter-spacing:-.03em;margin:0 0 14px;max-width:640px;text-wrap:balance}
+.lede{color:var(--mut);margin:0;max-width:620px;font-size:16px}
+.fleet{margin:24px 0 0;padding:16px 16px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--deep)}.fleet canvas{display:block;width:100%}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:16px;color:var(--mut)}.key span{display:inline-flex;align-items:center;gap:8px}.key i{width:8px;height:8px;border-radius:50%;display:block}
+.how{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;counter-reset:s}
+.how li{counter-increment:s;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:16px}
+.how li::before{content:counter(s);font-family:var(--mono);font-size:12px;color:var(--dim);display:block;margin-bottom:8px}
+.how b{display:block;font-weight:500;margin-bottom:4px}.how span{color:var(--mut);font-size:13px;line-height:1.5;display:block}
+.try{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px}.try>.mono{color:var(--dim);margin-right:4px}
+.ex{font:inherit;font-size:13px;color:var(--txt);background:var(--raise);border:1px solid var(--line);border-radius:99px;padding:6px 12px;cursor:pointer;text-align:left;transition:border-color 160ms var(--ease),transform 160ms var(--ease)}
+.ex:hover{border-color:var(--line2)}.ex:active{transform:scale(.97)}
 .hint{font-size:12px;color:var(--dim);margin-top:8px}
-@media (max-width:720px){.wrap{padding:0 16px}.hello h1{font-size:22px}.big{font-size:28px}.tool{padding:14px}.tool th:nth-child(3),.tool td:nth-child(3),.tool th:nth-child(5),.tool td:nth-child(5){display:none}}
+@media (max-width:720px){.wrap{padding:0 16px}.hello{margin-top:16px}.hello h1{font-size:26px}.how{grid-template-columns:1fr}.fleet{padding:14px}.big{font-size:28px}.tool{padding:14px}.tool th:nth-child(3),.tool td:nth-child(3),.tool th:nth-child(5),.tool td:nth-child(5){display:none}}
 </style></head><body>
 <header class="top">
   <div class="brand"><i></i>Windsurance</div>
   <nav class="nav"><a href="/chat" aria-current="page">Chat</a><a href="/desk">Broker desk</a><a href="/">Quick quote</a></nav>
-  <span class="note">Mistral Large 4 · Timestral-209M · ClickHouse · Langfuse</span>
+  <span class="note">Agents recommend. The broker approves every quote.</span>
 </header>
-<main><div id="log"><div class="wrap" id="msgs"><div class="hello"><h1>Cover the outage hours your SLA doesn't</h1><p>Ask for a quote in plain English. Windsurance recommends; you approve.</p></div></div></div>
-<form onsubmit="send(event)"><div class="wrap"><div class="box"><textarea id="in" aria-label="Message" placeholder="Message Windsurance">Hi Windsurance, my client is renting 512 H100s in us-east-1 for 30 days. The SLA only refunds outages over 7h and half the fleet is on spot. What should I charge for cover?</textarea><button class="btn primary">Send</button></div>
+<main><div id="log"><div class="wrap" id="msgs"><div class="hello">
+<div class="eyebrow mono">Outage cover for GPU fleets</div>
+<h1>Your cloud refunds long GPU outages. We cover the short ones</h1>
+<p class="lede">Each dot is one of 512 rented H100s. Short outages stop training, but the SLA only refunds the long ones. Windsurance sells cover for the short hours, priced by AI agents and approved by a broker.</p>
+<div class="fleet"><canvas id="fleet" aria-label="512 GPUs, some going down"></canvas>
+<div class="key mono"><span><i style="background:rgba(237,237,237,.3)"></i>Running</span><span><i style="background:var(--acc)"></i>Short outage · Windsurance pays</span><span><i style="background:var(--bad)"></i>Over 7 h · SLA refunds</span></div></div>
+<ol class="how"><li><b>Describe the fleet</b><span>GPUs, region, term, SLA threshold and spot share, in plain English</span></li><li><b>Agents price the cover</b><span>Outage history, a Timestral price forecast and a critic check, priced per outage scenario</span></li><li><b>The broker decides</b><span>Approve, reject or counter. Nothing reaches the client before that</span></li></ol>
+<div class="try"><span class="mono">Try</span><button type="button" class="ex">512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot</button><button type="button" class="ex">128 H100s in us-east-1 for 7 days, SLA refunds outages over 4h, all on-demand</button></div>
+</div></div></div>
+<form onsubmit="send(event)"><div class="wrap"><div class="box"><textarea id="in" aria-label="Message" placeholder="Describe the client's GPU fleet: count, region, term, SLA threshold, spot share"></textarea><button class="btn primary">Send</button></div>
 <div class="hint">Enter to send · Shift+Enter for a new line</div></div></form></main>
 <script>
 Chart.defaults.maintainAspectRatio=false;
@@ -71,4 +90,5 @@ function draw(i,r){const el=$("c"+i);if(!el)return;const h=r.history||[],p=r.for
   fanChart(el,{labels:[...h.map(x=>x[0].slice(5)),...fut],history:h.map(x=>x[1]),q10:p.q10,q50:p.q50,q90:p.q90,compact:true})}
 async function poll(){const d=await (await fetch("/api/chat/"+cid)).json();render(d);if(!d.busy)clearInterval(timer)}
 $("in").addEventListener("keydown",e=>{if(e.key=="Enter"&&!e.shiftKey)send(e)});
+gpuFleet($("fleet"));document.querySelectorAll(".ex").forEach(b=>b.onclick=()=>send(null,b.textContent));
 </script></body></html>

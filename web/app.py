@@ -29,6 +29,11 @@ def fan_js():
     return FileResponse(INDEX.with_name("fan.js"), media_type="text/javascript")
 
 
+@app.get("/gpu.js")
+def gpu_js():
+    return FileResponse(INDEX.with_name("gpu.js"), media_type="text/javascript")
+
+
 @app.get("/api/options")
 def options():
     c = clickhouse()

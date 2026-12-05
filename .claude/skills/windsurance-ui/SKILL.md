@@ -12,7 +12,8 @@ Team design rules (from `design/design-playbook.md`, the Belief/Elevate design l
 - The product is a recommendation; the broker decides. Approve / Reject / Counter must always be visible next to the quote.
 
 ## Color & type
-- Two base colors + one accent, 60/30/10. Base: near-black `#0b0d12` and card `#141821`; text `#e7eaf0`, muted `#8b93a5`. Accent: Mistral orange `#ff7000`, used only for the recommended premium, the q50 line and the primary action.
+- The palette (tokens in `web/ui.css`; use nothing else). Graphite ramp: deep `#0f0f10`, page `#141415`, card `#19191b`, raised `#232325`; lines `rgba(237,237,237,.08)` / `.14`. Text off-white `#ededed`, muted `#a1a1a6`, dim `#85858b`. One accent, soft amber `#f0a35e`, only for the q50 line, the recommended row, short-outage dots and one eyebrow. Status: ok `#4cc38a`, bad `#e5484d`. Primary buttons are off-white with dark text, not amber.
+- Type: Geist for UI, Geist Mono for figures, chart labels and meta.
 - Success `#3ecf8e` only for "approved", danger `#ff5d5d` only for "reject".
 - No purple/blue gradients, glows, glossy blobs or emoji labels. Left-align text. Tabular numbers for money.
 
