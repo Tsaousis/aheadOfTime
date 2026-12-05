@@ -1,1 +1,132 @@
-# aheadOfTime
+# aheadOfTime: GPU outage cover, priced by Timestral, sold by brokers
+
+**Ahead of Time hackathon, Paris, 5 Dec 2026. Open track (finance ops).**
+
+AI startups rent GPUs through compute brokers. Operator SLAs only refund long outages (for example, only outages above 7 h are reimbursed), and a 2 h outage on 512 H100s stalls a synchronous training job and burns money nobody pays back. We sell **complementary cover for the hours the SLA leaves uncovered**. Brokers bundle it into the compute packages they already sell and earn a 5% commission.
+
+- **Forecast:** Timestral forecasts the GPU spot price per AWS region × GPU, with quantiles q01 to q99, 1 to 30 days ahead.
+- **Prescribe:** a team of agents led by Mistral Large 4 turns that forecast into a premium the broker can sign: *"Quote $X to cover median losses, or $Y to cover the q90 stressed loss"*. A human approves the quote before anything is sent.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Broker request] --> O[Orchestrator<br/>Mistral Large 4<br/>plans + picks series]
+  O --> D[Data agent<br/>SQL on series_daily]
+  O --> F[Forecast agent<br/>Timestral-209M]
+  F --> C[Critic<br/>backtest_scores]
+  D --> P[Pricing tool<br/>gpu.v_premium_quote<br/>0.5 / 2 / 7 h outages]
+  C --> P
+  P --> W[Drafter<br/>Mistral Large 4]
+  W --> H{Human approval}
+  subgraph ClickHouse gpu DB
+    SD[(series_daily<br/>spot_hourly 58.5M rows)]
+    FC[(forecasts)]
+    AO[(agent_outputs)]
+  end
+  D -.-> SD
+  F -.-> FC
+  O & D & F & C & P & W & H -.-> AO
+  O & D & F & C & P & W -.-> LF[Langfuse<br/>1 trace per run, scores, experiment]
+```
+
+| Agent | Langfuse type | Does | Writes |
+|---|---|---|---|
+| `plan-run` (orchestrator) | agent + generation | Mistral Large 4 maps the free-text request to a series, GPU count, horizon, SLA threshold and spot share, and lists the steps | `agent_outputs` |
+| `pull-market-state` (data) | agent + SQL tools | Last 30 days: price range, hours at the on-demand cap, capacity tension, spot/on-demand ratio | `agent_outputs` |
+| `forecast-price` (forecast) | agent + tool | Timestral-209M on the full daily history; stores all 9 quantiles × horizon | `forecasts` (`run_id = be_desk`), `agent_outputs` |
+| `check-forecast` (critic) | evaluator | Reads the series' held-out backtest coverage and the band width; sets `trusted` | Langfuse scores `critic_trusted`, `forecast_band_width_pct` |
+| `price-cover` (pricing) | tool | Calls `gpu.v_premium_quote` for 0.5, 2 and 7 h outages | `agent_outputs` |
+| `draft-quote` (drafter) | agent + generation | Mistral Large 4 writes the decision sentence with its range, negotiation guidance and risks; status `pending_human_approval` | `agent_outputs` |
+| human approval | — | `advisor.multiagent.approve(trace_id, approver)` records sign-off | `agent_outputs`, Langfuse score `human_approved` |
+
+Nothing reaches a real broker or startup without the human approval step.
+
+## Data (ClickHouse)
+
+- **`gpu` database (main dataset, built by Adam):** AWS EC2 spot prices for every GPU instance type, 2022-05-31 to 2026-11-30. That is 6.86M price changes, 58.5M hourly points, 2,661 zone-level series, rolled up into 210 daily `aws_<region>_<GPU>` series in `series_daily` (target `price_median`; risk fields `hours_at_cap`, `hours_tension`, `spot_to_ondemand`, `dispersion_ratio`). It also holds contract prices, SLA rules, outage priors, backtest cutoffs and scores, `forecasts` and `agent_outputs`. Showcase SQL (arbitrage, capacity tension, volatility leaderboard, premium view) runs inside ClickHouse.
+- **`default` database (public multi-provider layer, `ingest/`):** Azure retail GPU prices, Vast.ai live offers (snapshot every 5 min), the Silicon Data daily GPU rental index and forward curves, the AWS live spot price and Spot Advisor interruption rates, and 275 outage incidents from the status pages of Lambda, Nebius, Hyperstack, DigitalOcean, Scaleway and Paperspace. The broker web page reads this database.
+
+Known gaps: `series_daily` has no data from 2026-03-01 to 2026-06-30 (left as NaN). The on-demand fields are not valid before AWS's mid-2025 GPU repricing.
+
+## Backtest (held-out window the model never saw)
+
+Rolling cutoffs from `gpu.backtest_cutoffs`, holdout split, scored in SQL by `gpu.backtest_scores`. Pinball loss averages q10/q50/q90; lower is better.
+
+| Horizon | Timestral-209M pinball | Baseline pinball | Δ | MAPE 209M / baseline | Q10–Q90 coverage 209M / baseline |
+|---|---|---|---|---|---|
+| 1–7 d | 0.0234 | 0.0417 | −44% | 4.2% / 5.5% | 75% / 64% |
+| 8–14 d | 0.0652 | 0.1059 | −38% | 11.1% / 14.3% | 75% / 67% |
+| 15–28 d | 0.1028 | 0.1411 | −27% | 15.9% / 19.2% | 74% / 70% |
+
+Misses, stated plainly:
+- The q10–q90 band covers about 75% of outcomes, not the nominal 80%. The forecast is slightly overconfident, so the critic widens prices when coverage is low.
+- On the `recent` split at 15–28 days, Timestral and the baseline are about tied.
+- The outage rate inside `v_premium_quote` is a prior from the Llama 3 paper, not measured from our data. The 0.5/2/7 h outage durations are scenarios, not observations.
+- AWS SLA credit levels must be verified for each contract.
+
+Covariates experiment (`ingest/backtest_cov.py`): 209M with past covariates `hours_at_cap`, `hours_tension`, `spot_to_ondemand` and `dispersion_ratio` is stored as `run_id = be_209m_cov`; compare it with `SELECT * FROM gpu.backtest_scores WHERE run_id IN ('be_209m_cov','exp_209m','baseline')`.
+
+## Observability and evaluation (Langfuse)
+
+- One trace per desk run (`broker-desk`), with each agent, SQL query, Timestral call and Mistral generation as nested observations, plus token usage per generation.
+- Scores on every trace: `critic_trusted`, `forecast_band_width_pct`, `human_approved`.
+- Experiment `broker-desk` on the dataset `broker-requests` (`advisor/experiment.py`), with item evaluators `series_match`, `critic_trusted`, `premium_in_quote_range` and `decision_shows_range`, and the run evaluator `desk_pass_rate`.
+
+## Install and run
+
+Requires Python 3.12 and [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`).
+
+```bash
+git clone https://github.com/Tsaousis/aheadOfTime && cd aheadOfTime
+uv sync                      # installs torch and timestral (from GitHub)
+cp .env.example .env         # then fill in the values below
+```
+
+`.env` (never commit it):
+
+| Variable | Used by |
+|---|---|
+| `MISTRAL_API_KEY`, `MISTRAL_LARGE_MODEL=mistral-large-4` | orchestrator, drafter, broker page advice |
+| `GPU_CH_PASSWORD` (optional `GPU_CH_HOST`, `GPU_CH_USER`) | multi-agent desk on the `gpu` DB (port 443) |
+| `CLICKHOUSE_HOST`, `CLICKHOUSE_PORT=8443`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE=default` | ingestion and the broker page |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST=https://cloud.langfuse.com` | tracing, scores, experiment |
+| `TIMESTRAL_MODEL` (default `mistralai/Timestral-209M`) | forecast agent |
+
+The first Timestral call downloads about 837 MB of weights from Hugging Face. A CPU is fine; CUDA is used if available.
+
+```bash
+# Multi-agent desk, one run (prints plan, decision and Langfuse trace URL)
+uv run python -m advisor.multiagent "512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot"
+
+# Langfuse experiment over the broker-requests dataset
+uv run python -m advisor.experiment
+
+# Backtest: 209M + covariates on the holdout cutoffs
+uv run python -m ingest.backtest_cov holdout
+
+# Broker web page (public data layer), then open http://localhost:8000
+uv run uvicorn web.app:app --port 8000
+
+# Refresh the public data layer and Timestral forecasts (default DB)
+uv run python -m ingest.azure && uv run python -m ingest.silicon_data && uv run python -m ingest.incidents
+uv run python -m ingest.features && uv run python -m ingest.timestral_forecast
+uv run python -m ingest.vast --loop   # Vast.ai snapshot every 5 min
+```
+
+Venue Wi-Fi blocks port 8443. The `gpu` DB uses port 443; use a hotspot for the `default` DB if needed.
+
+## Repo map
+
+| Path | What |
+|---|---|
+| `advisor/multiagent.py` | Orchestrator + agents, ClickHouse persistence, Langfuse tracing, human approval |
+| `advisor/experiment.py` | Langfuse dataset + experiment with evaluators |
+| `advisor/pricing.py`, `advisor/agent.py` | Pricing engine and single-agent advisor for the broker page |
+| `ingest/` | Public data loaders, feature table, Timestral forecasts, covariates backtest |
+| `web/` | FastAPI and the single-page broker console |
+| `data/` | CSV snapshots of the public data and `sla.json` |
+
+## What was built during the event
+
+Everything in this repo was built on 5 Dec 2026. The `gpu` dataset, its backtest views and showcase SQL were built during the event by teammate Adam. The Timestral and Mistral models are used as released, with no fine-tuning.
