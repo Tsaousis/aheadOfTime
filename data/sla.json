@@ -1,0 +1,31 @@
+{
+  "aws_ec2": {
+    "source": "https://aws.amazon.com/compute/sla/",
+    "instance_level": {
+      "commitment_uptime_pct": 99.5,
+      "credits": [
+        {"uptime_below": 99.5, "uptime_at_least": 99.0, "credit_pct_of_monthly_bill": 10},
+        {"uptime_below": 99.0, "uptime_at_least": 95.0, "credit_pct_of_monthly_bill": 30},
+        {"uptime_below": 95.0, "credit_pct_of_monthly_bill": 100}
+      ],
+      "auto_waiver": "No charge for an instance-hour with more than 6 minutes of unavailability"
+    },
+    "region_level": {
+      "commitment_uptime_pct": 99.99,
+      "requires": "instances across 2+ AZs in the region",
+      "credits": [
+        {"uptime_below": 99.99, "uptime_at_least": 99.0, "credit_pct_of_monthly_bill": 10},
+        {"uptime_below": 99.0, "uptime_at_least": 95.0, "credit_pct_of_monthly_bill": 30},
+        {"uptime_below": 95.0, "credit_pct_of_monthly_bill": 100}
+      ]
+    },
+    "notes": [
+      "Credits only apply against future EC2 bills, never cash refunds.",
+      "99.5% of a 720h month = 3.6h of downtime before any credit; 99.0% = 7.2h before the credit rises to 30%.",
+      "Spot interruptions are not SLA unavailability: spot capacity can be reclaimed with 2 minutes notice and no credit."
+    ]
+  },
+  "vast_marketplace": {
+    "notes": ["Peer-to-peer hosts; no uptime SLA. Each offer exposes a host reliability score (reliability2)."]
+  }
+}
