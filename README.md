@@ -63,6 +63,8 @@ Series `aws_us-east-1_H100`, critic `trusted`, forecast band width 76.3%. Decisi
 
 Known gaps: `series_daily` has no data from 2026-03-01 to 2026-06-30 (left as NaN). The on-demand fields are not valid before AWS's mid-2025 GPU repricing.
 
+Screenshots of the live ClickHouse service (tables, a 58.5M-row scan in 1 s, the premium view, stored forecasts, query activity, agent outputs): [`docs/clickhouse/`](docs/clickhouse/README.md).
+
 ## Backtest (held-out window the model never saw)
 
 Rolling cutoffs from `gpu.backtest_cutoffs`, holdout split, scored in SQL by `gpu.backtest_scores`. Pinball loss averages q10/q50/q90; lower is better.
