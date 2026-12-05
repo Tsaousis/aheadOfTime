@@ -1,4 +1,5 @@
 """Broker console: `uv run uvicorn web.app:app --port 8000`."""
+import json
 from dataclasses import asdict
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from ingest.common import clickhouse
 
 app = FastAPI(title="aheadOfTime broker console")
 INDEX = Path(__file__).with_name("index.html")
+DESK = Path(__file__).with_name("desk.html")
 
 
 @app.get("/")
@@ -56,3 +58,23 @@ async def get_advice(gpu: str = "H100", gpus: int = 64, provider: str = "nebius"
                      commission: float = 0.05):
     result, url = await run_in_threadpool(advise, gpu, gpus, provider, sla_threshold_h, commission)
     return {**result, "trace_url": url}
+
+
+@app.get("/desk")
+def desk_page():
+    return FileResponse(DESK)
+
+
+@app.post("/api/desk")
+async def desk_run(body: dict):
+    from advisor.multiagent import run  # loads Timestral: import only when the desk is used
+    r = await run_in_threadpool(run, body["request"], False)
+    # numpy arrays and dates in the agents' outputs are not JSON-native
+    return json.loads(json.dumps(r, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o)))
+
+
+@app.post("/api/approve")
+async def desk_approve(body: dict):
+    from advisor.multiagent import approve
+    await run_in_threadpool(approve, body["trace_id"], body.get("approver", "broker"), bool(body.get("approved", True)))
+    return {"ok": True}

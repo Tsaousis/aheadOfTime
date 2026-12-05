@@ -115,6 +115,7 @@ uv run python -m ingest.backtest_cov holdout
 
 # Broker web page (public data layer), then open http://localhost:8000
 uv run uvicorn web.app:app --port 8000
+# Demo page for the multi-agent desk (live run, hand-offs, decision, human approval): http://localhost:8000/desk
 
 # Refresh the public data layer and Timestral forecasts (default DB)
 uv run python -m ingest.azure && uv run python -m ingest.silicon_data && uv run python -m ingest.incidents

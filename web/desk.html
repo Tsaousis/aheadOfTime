@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>aheadOfTime · broker desk</title>
+<style>
+  :root{--bg:#0b0d12;--card:#141821;--line:#232a36;--txt:#e7eaf0;--mut:#8b93a5;--acc:#ff7000;--ok:#3ecf8e;--ko:#ff5c5c}
+  *{box-sizing:border-box}body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+  header{padding:22px 32px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:14px}
+  header h1{margin:0;font-size:20px}header span{color:var(--mut)}header a{margin-left:auto;color:var(--mut)}
+  main{padding:20px 32px;max-width:1200px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+  textarea{width:100%;min-height:70px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0f131a;color:var(--txt);font:15px/1.4 inherit}
+  button{padding:10px 18px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;font-size:15px;cursor:pointer;margin-top:10px}
+  button.ok{background:var(--ok);color:#0b0d12}button.ko{background:var(--ko)}button:disabled{opacity:.4;cursor:default}
+  h3{margin:0 0 8px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .step{opacity:.35;transition:opacity .4s}.step.on{opacity:1}
+  .step .who{font-size:12px;color:var(--acc)}
+  table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  td:last-child{text-align:right;font-variant-numeric:tabular-nums;word-break:break-word}
+  .decision{font-size:20px;line-height:1.4}.muted{color:var(--mut)}a{color:var(--acc)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#1f2633;font-size:12px}
+  ul{margin:0;padding-left:18px}
+</style>
+</head>
+<body>
+<header><h1>aheadOfTime · broker desk</h1><span>Forecast with Timestral, prescribe with Mistral Large 4, a human signs.</span><a href="/">price console</a></header>
+<main>
+  <div class="card">
+    <h3>1 · Broker request</h3>
+    <textarea id="req">Startup needs 512 H100s in us-east-1 for 30 days, operator SLA refunds only outages above 7h, half on spot. Price the cover.</textarea>
+    <button id="go">Run the desk</button> <span id="status" class="muted"></span>
+  </div>
+  <div class="steps" id="steps"></div>
+  <div class="card" id="out" style="display:none">
+    <h3>7 · Decision <span class="pill" id="st"></span></h3>
+    <div class="decision" id="dec"></div>
+    <div class="steps" style="margin-top:14px">
+      <div><h3>Range</h3><table id="range"></table></div>
+      <div><h3>Negotiation guidance</h3><div id="neg"></div></div>
+      <div><h3>Risks</h3><div id="risks"></div></div>
+    </div>
+    <button class="ok" id="yes">Approve quote</button> <button class="ko" id="no">Reject</button>
+    <p class="muted" id="trace"></p>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const STEPS=[['plan','2 · Orchestrator','Mistral Large 4 plans the run'],['market','3 · Data agent','SQL on gpu.series_daily'],
+  ['forecast','4 · Forecast agent','Timestral-209M, q01 to q99'],['critic','5 · Critic','held-out backtest coverage'],
+  ['quotes','6 · Pricing tool','gpu.v_premium_quote, 0.5 / 2 / 7 h'],['draft','· Drafter','Mistral Large 4 writes the quote']];
+let res;
+const fmt=v=>typeof v==='number'?(Math.abs(v)>=100?Math.round(v).toLocaleString('en-US'):+v.toFixed(3)):String(v);
+// scalars only: arrays and nested objects are in the Langfuse trace
+function kv(o){return '<table>'+Object.entries(o||{}).filter(([,v])=>v!==null&&typeof v!=='object')
+  .slice(0,10).map(([k,v])=>`<tr><td>${k}</td><td>${fmt(v)}</td></tr>`).join('')+'</table>'}
+function quotes(q){return '<table><tr><td>outage</td><td>premium / q90 loss</td></tr>'+(q||[]).map(r=>
+  `<tr><td>${r.outage_hours} h</td><td>$${fmt(r.premium_usd)} / $${fmt(r.stressed_loss_p90_usd)}</td></tr>`).join('')+'</table>'}
+function render(){
+  $('steps').innerHTML=STEPS.slice(0,5).map(([k,t,s])=>`<div class="card step" id="s-${k}"><h3>${t}</h3><div class="who">${s}</div><div id="b-${k}" class="muted">waiting</div></div>`).join('');
+}
+const list=a=>a&&a.length?'<ul>'+a.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<span class="muted">none</span>';
+async function go(){
+  render();$('out').style.display='none';$('go').disabled=true;$('status').textContent='agents running…';
+  const t0=Date.now();
+  try{
+    const r=await fetch('/api/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({request:$('req').value})});
+    if(!r.ok)throw new Error(await r.text());
+    res=await r.json();
+  }catch(e){$('status').textContent='Error: '+e.message;$('go').disabled=false;return}
+  $('status').textContent=`done in ${((Date.now()-t0)/1000).toFixed(0)} s`;
+  // reveal hand-offs one by one so the audience can follow the pipeline
+  for(const [k] of STEPS.slice(0,5)){
+    $('s-'+k).classList.add('on');$('b-'+k).classList.remove('muted');
+    $('b-'+k).innerHTML=k==='quotes'?quotes(res.quotes):kv(res[k]);
+    await new Promise(z=>setTimeout(z,700));
+  }
+  const d=res.draft||{};
+  $('dec').textContent=d.decision||'(no decision returned)';$('st').textContent=d.status;
+  $('range').innerHTML=Object.entries(d.range||{}).map(([k,v])=>`<tr><td>${k}</td><td>$${fmt(v)}</td></tr>`).join('');
+  $('neg').innerHTML=list(d.negotiation_guidance);$('risks').innerHTML=list(d.risks);
+  $('trace').innerHTML=res.trace_url?`<a href="${res.trace_url}" target="_blank">Langfuse trace for this run ↗</a>`:'';
+  $('yes').disabled=$('no').disabled=false;$('out').style.display='block';$('go').disabled=false;
+}
+async function sign(ok){
+  $('yes').disabled=$('no').disabled=true;
+  const r=await fetch('/api/approve',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({trace_id:res.trace_id,approver:'broker',approved:ok})});
+  $('st').textContent=r.ok?(ok?'approved_by_human':'rejected_by_human'):'approval failed';
+}
+$('go').onclick=go;$('yes').onclick=()=>sign(true);$('no').onclick=()=>sign(false);render();
+</script>
+</body></html>
