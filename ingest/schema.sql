@@ -60,3 +60,16 @@ CREATE TABLE IF NOT EXISTS provider_incidents
 )
 ENGINE = ReplacingMergeTree
 ORDER BY (provider, incident_id);
+
+CREATE TABLE IF NOT EXISTS timestral_forecasts
+(
+    series_id    String,
+    created_at   DateTime DEFAULT now(),
+    horizon_days UInt16,
+    q10          Float64,
+    q50          Float64,
+    q90          Float64,
+    model        LowCardinality(String) DEFAULT 'timestral'
+)
+ENGINE = ReplacingMergeTree(created_at)
+ORDER BY (series_id, horizon_days);
