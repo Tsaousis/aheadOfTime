@@ -2,93 +2,184 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>aheadOfTime · broker desk</title>
+<title>aheadOfTime · underwriting desk</title>
 <style>
-  :root{--bg:#0b0d12;--card:#141821;--line:#232a36;--txt:#e7eaf0;--mut:#8b93a5;--acc:#ff7000;--ok:#3ecf8e;--ko:#ff5c5c}
-  *{box-sizing:border-box}body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
-  header{padding:22px 32px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:14px}
-  header h1{margin:0;font-size:20px}header span{color:var(--mut)}header a{margin-left:auto;color:var(--mut)}
-  main{padding:20px 32px;max-width:1200px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
-  textarea{width:100%;min-height:70px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0f131a;color:var(--txt);font:15px/1.4 inherit}
-  button{padding:10px 18px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;font-size:15px;cursor:pointer;margin-top:10px}
-  button.ok{background:var(--ok);color:#0b0d12}button.ko{background:var(--ko)}button:disabled{opacity:.4;cursor:default}
-  h3{margin:0 0 8px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
-  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-  .step{opacity:.35;transition:opacity .4s}.step.on{opacity:1}
-  .step .who{font-size:12px;color:var(--acc)}
-  table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border-bottom:1px solid var(--line);vertical-align:top}
-  td:last-child{text-align:right;font-variant-numeric:tabular-nums;word-break:break-word}
-  .decision{font-size:20px;line-height:1.4}.muted{color:var(--mut)}a{color:var(--acc)}
-  .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#1f2633;font-size:12px}
-  ul{margin:0;padding-left:18px}
+  :root{--bg:#07080b;--panel:#0e1016;--panel2:#12151d;--line:#1d212b;--txt:#eef0f4;--mut:#9aa1b1;--dim:#6b7284;
+        --acc:#ff7a1a;--ok:#3ecf8e;--ko:#ff6b6b;--warn:#f5c451;--r:14px}
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{margin:0;color:var(--txt);font:16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+       background:radial-gradient(1200px 500px at 70% -10%,rgba(255,122,26,.08),transparent 60%),var(--bg);min-height:100vh}
+  :focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}
+  .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:12px;background:var(--panel);padding:8px 12px}
+  header{display:flex;align-items:center;gap:12px;padding:20px 40px;border-bottom:1px solid var(--line)}
+  .logo{width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 18px var(--acc)}
+  header b{letter-spacing:.02em}header span{color:var(--dim);font-size:14px}
+  header nav{margin-left:auto;font-size:14px}a{color:var(--mut)}a:hover{color:var(--txt)}
+  main{max-width:1040px;margin:0 auto;padding:36px 40px 80px}
+  label{display:block;font-size:13px;color:var(--mut);margin-bottom:8px}
+  .ask{display:flex;gap:12px;align-items:stretch}
+  textarea{flex:1;min-height:56px;resize:vertical;padding:14px 16px;border-radius:var(--r);border:1px solid var(--line);
+           background:var(--panel);color:var(--txt);font:inherit}
+  button{font:inherit;font-weight:600;border:0;border-radius:var(--r);padding:0 22px;cursor:pointer;color:#0b0c10;background:var(--acc);min-height:48px}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  button.ok{background:var(--ok)}
+  #status{margin:12px 0 0;color:var(--dim);font-size:14px;min-height:21px}
+  .hero{margin-top:36px;padding:32px;border-radius:20px;border:1px solid var(--line);
+        background:linear-gradient(180deg,var(--panel2),var(--panel))}
+  .kicker{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  .premium{font-size:clamp(44px,7vw,72px);font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:6px 0 4px;font-variant-numeric:tabular-nums}
+  .premium small{font-size:18px;color:var(--mut);font-weight:500;margin-left:8px}
+  .decision{font-size:19px;color:var(--mut);max-width:60ch;margin:10px 0 24px}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+  .badge{font-size:13px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+  .badge.ok{color:var(--ok);border-color:rgba(62,207,142,.35)}.badge.warn{color:var(--warn);border-color:rgba(245,196,81,.35)}
+  .badge.ko{color:var(--ko);border-color:rgba(255,107,107,.35)}
+  .scale{position:relative;height:56px;margin:8px 0 28px}
+  .scale .bar{position:absolute;top:22px;left:0;right:0;height:4px;border-radius:4px;background:linear-gradient(90deg,#2a2f3b,var(--acc))}
+  .tick{position:absolute;top:0;transform:translateX(-50%);text-align:center;font-size:12px;color:var(--mut);white-space:nowrap}
+  .tick i{display:block;width:12px;height:12px;margin:16px auto 6px;border-radius:50%;background:var(--panel);border:2px solid var(--acc)}
+  .tick.main i{background:var(--acc)}.tick.loss i{border-color:var(--ko)}
+  .actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600;margin:48px 0 12px}
+  details{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);margin-bottom:10px;transition:border-color .2s}
+  details[open]{border-color:#2b3140}
+  summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:28px 180px 1fr 20px;gap:12px;align-items:center;padding:16px 18px}
+  summary::-webkit-details-marker{display:none}
+  summary .n{color:var(--dim);font-variant-numeric:tabular-nums}summary .who{font-weight:600}
+  summary .one{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  summary .chev{color:var(--dim);transition:transform .2s}details[open] .chev{transform:rotate(90deg)}
+  .body{padding:0 18px 18px 58px;color:var(--mut);font-size:14px}
+  .body p{margin:0 0 10px;color:var(--dim)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:7px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400}
+  td{text-align:right;color:var(--txt);font-variant-numeric:tabular-nums;word-break:break-word}
+  th{color:var(--mut)}
+  ul{margin:0;padding-left:18px}li{margin:4px 0}
+  .muted{color:var(--dim)}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--dim);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;vertical-align:-1px;margin-right:8px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .fade{animation:f .5s ease both}@keyframes f{from{opacity:0;transform:translateY(6px)}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (max-width:700px){main,header{padding-left:18px;padding-right:18px}.ask{flex-direction:column}
+    summary{grid-template-columns:24px 1fr 20px}summary .one{display:none}.body{padding-left:18px}}
 </style>
 </head>
 <body>
-<header><h1>aheadOfTime · broker desk</h1><span>Forecast with Timestral, prescribe with Mistral Large 4, a human signs.</span><a href="/">price console</a></header>
-<main>
-  <div class="card">
-    <h3>1 · Broker request</h3>
-    <textarea id="req">Startup needs 512 H100s in us-east-1 for 30 days, operator SLA refunds only outages above 7h, half on spot. Price the cover.</textarea>
-    <button id="go">Run the desk</button> <span id="status" class="muted"></span>
-  </div>
-  <div class="steps" id="steps"></div>
-  <div class="card" id="out" style="display:none">
-    <h3>7 · Decision <span class="pill" id="st"></span></h3>
-    <div class="decision" id="dec"></div>
-    <div class="steps" style="margin-top:14px">
-      <div><h3>Range</h3><table id="range"></table></div>
-      <div><h3>Negotiation guidance</h3><div id="neg"></div></div>
-      <div><h3>Risks</h3><div id="risks"></div></div>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <span class="logo" aria-hidden="true"></span><b>aheadOfTime</b><span>Underwriting desk · GPU outage cover</span>
+  <nav><a href="/">Price console</a></nav>
+</header>
+<main id="main">
+  <form id="form">
+    <label for="req">Broker request</label>
+    <div class="ask">
+      <textarea id="req" rows="2">Startup needs 512 H100s in us-east-1 for 30 days, operator SLA refunds only outages above 7h, half on spot. Price the cover.</textarea>
+      <button id="go" type="submit">Price the cover</button>
     </div>
-    <button class="ok" id="yes">Approve quote</button> <button class="ko" id="no">Reject</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </form>
+
+  <section class="hero fade" id="hero" hidden aria-labelledby="k">
+    <div class="kicker" id="k">Recommended monthly premium</div>
+    <div class="premium" id="prem"></div>
+    <p class="decision" id="dec"></p>
+    <div class="badges" id="badges"></div>
+    <div class="kicker">Premium by outage scenario, and the q90 stressed loss</div>
+    <div class="scale" id="scale" role="img"><div class="bar"></div></div>
+    <div class="actions">
+      <button class="ok" id="yes" type="button">Approve quote</button>
+      <button class="ghost" id="no" type="button">Reject</button>
+      <span id="signed" role="status" aria-live="polite" class="muted"></span>
+    </div>
+  </section>
+
+  <section id="deep" hidden aria-labelledby="dh">
+    <h2 id="dh">How the agents got there</h2>
+    <div id="steps"></div>
     <p class="muted" id="trace"></p>
-  </div>
+  </section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const STEPS=[['plan','2 · Orchestrator','Mistral Large 4 plans the run'],['market','3 · Data agent','SQL on gpu.series_daily'],
-  ['forecast','4 · Forecast agent','Timestral-209M, q01 to q99'],['critic','5 · Critic','held-out backtest coverage'],
-  ['quotes','6 · Pricing tool','gpu.v_premium_quote, 0.5 / 2 / 7 h'],['draft','· Drafter','Mistral Large 4 writes the quote']];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=v=>Math.abs(v)>=100?Math.round(v).toLocaleString('en-US'):+(+v).toFixed(3);
+const fmt=v=>typeof v==='number'?num(v):typeof v==='boolean'?(v?'yes':'no'):esc(v);
+const usd=v=>v==null||isNaN(v)?'–':'$'+Math.round(v).toLocaleString('en-US');
+const scalars=o=>Object.entries(o||{}).filter(([,v])=>v!==null&&typeof v!=='object');
+// arrays and nested objects stay in the Langfuse trace; the card shows the scalar fields
+const table=o=>'<table>'+scalars(o).map(([k,v])=>`<tr><th scope="row">${esc(k)}</th><td>${fmt(v)}</td></tr>`).join('')+'</table>';
+const list=a=>a&&a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'';
 let res;
-const fmt=v=>typeof v==='number'?(Math.abs(v)>=100?Math.round(v).toLocaleString('en-US'):+v.toFixed(3)):String(v);
-// scalars only: arrays and nested objects are in the Langfuse trace
-function kv(o){return '<table>'+Object.entries(o||{}).filter(([,v])=>v!==null&&typeof v!=='object')
-  .slice(0,10).map(([k,v])=>`<tr><td>${k}</td><td>${fmt(v)}</td></tr>`).join('')+'</table>'}
-function quotes(q){return '<table><tr><td>outage</td><td>premium / q90 loss</td></tr>'+(q||[]).map(r=>
-  `<tr><td>${r.outage_hours} h</td><td>$${fmt(r.premium_usd)} / $${fmt(r.stressed_loss_p90_usd)}</td></tr>`).join('')+'</table>'}
-function render(){
-  $('steps').innerHTML=STEPS.slice(0,5).map(([k,t,s])=>`<div class="card step" id="s-${k}"><h3>${t}</h3><div class="who">${s}</div><div id="b-${k}" class="muted">waiting</div></div>`).join('');
+
+const STEPS=[
+  ['plan','Orchestrator','Mistral Large 4 reads the request and picks the series, size, horizon and SLA threshold.',
+    p=>[p.series_id,p.n_gpus&&p.n_gpus+' GPUs',p.horizon_days&&p.horizon_days+' days',p.sla_threshold_hours&&'SLA '+p.sla_threshold_hours+' h'].filter(Boolean).join(' · ')],
+  ['market','Data agent','SQL on gpu.series_daily: last 30 days of price, capacity tension and spot to on-demand ratio.',
+    m=>scalars(m).slice(0,3).map(([k,v])=>k+' '+fmt(v)).join(' · ')],
+  ['forecast','Forecast agent','Timestral-209M on the full daily history, quantiles q01 to q99, stored in gpu.forecasts.',
+    f=>scalars(f).slice(0,3).map(([k,v])=>k+' '+fmt(v)).join(' · ')],
+  ['critic','Critic','Checks the band width and this series’ coverage on the held-out backtest before anyone prices.',
+    c=>(c.trusted?'trusted':'not trusted')+(c.reason?' · '+c.reason:'')],
+  ['quotes','Pricing tool','gpu.v_premium_quote for 0.5, 2 and 7 hour outages, inside ClickHouse.',
+    q=>(q||[]).map(r=>r.outage_hours+' h '+usd(r.premium_usd)).join(' · ')],
+  ['draft','Drafter','Mistral Large 4 writes the quote from these numbers only. It waits for a human.',
+    d=>d.status||''],
+];
+function body(k,v){
+  if(k==='quotes')return '<table><tr><th>Outage</th><td>Premium</td><td>q90 stressed loss</td></tr>'+(v||[]).map(r=>
+    `<tr><th scope="row">${fmt(r.outage_hours)} h</th><td>${usd(r.premium_usd)}</td><td>${usd(r.stressed_loss_p90_usd)}</td></tr>`).join('')+'</table>';
+  if(k==='draft')return '<p>Negotiation guidance</p>'+list(v.negotiation_guidance)+'<p style="margin-top:12px">Risks</p>'+list(v.risks);
+  return table(v);
 }
-const list=a=>a&&a.length?'<ul>'+a.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<span class="muted">none</span>';
-async function go(){
-  render();$('out').style.display='none';$('go').disabled=true;$('status').textContent='agents running…';
+function scale(r){
+  const pts=[['0.5 h',r.premium_0_5h,''],['2 h · base',r.premium_2h,'main'],['7 h',r.premium_7h,''],['q90 loss (2 h)',r.stressed_loss_p90_2h,'loss']]
+    .filter(p=>p[1]!=null&&!isNaN(p[1]));
+  if(!pts.length){$('scale').hidden=true;return}
+  const max=Math.max(...pts.map(p=>+p[1]))||1;
+  $('scale').setAttribute('aria-label',pts.map(p=>p[0]+' '+usd(p[1])).join(', '));
+  $('scale').innerHTML='<div class="bar"></div>'+pts.map(([l,v,c])=>
+    `<div class="tick ${c}" style="left:${4+92*v/max}%"><i></i>${usd(v)}<br><span class="muted">${l}</span></div>`).join('');
+}
+function show(){
+  const d=res.draft||{}, c=res.critic||{};
+  $('prem').innerHTML=usd(d.recommended_premium_usd)+(d.premium_pct_of_spend!=null?`<small>${fmt(d.premium_pct_of_spend)}% of compute spend</small>`:'');
+  $('dec').textContent=d.decision||'';
+  $('badges').innerHTML=[
+    c.trusted?['ok','Forecast trusted by the critic']:['ko','Critic: forecast not trusted'],
+    c.band_wide?['warn','Wide forecast band']:null,
+    c.min_backtest_coverage_q10_q90!=null?['','Backtest q10–q90 coverage '+fmt(c.min_backtest_coverage_q10_q90)]:null,
+    d.outage_hours_assumed!=null?['','Base case '+fmt(d.outage_hours_assumed)+' h outage']:null,
+  ].filter(Boolean).map(([k,t])=>`<span class="badge ${k}">${esc(t)}</span>`).join('');
+  scale(d.range||{});
+  $('signed').textContent='Pending your approval';$('yes').disabled=$('no').disabled=false;
+  $('steps').innerHTML=STEPS.map(([k,who,what,one],i)=>{const v=res[k]||{};
+    return `<details class="fade" style="animation-delay:${i*90}ms"><summary><span class="n">${i+1}</span><span class="who">${who}</span>`+
+      `<span class="one">${esc(one(v))}</span><span class="chev" aria-hidden="true">›</span></summary>`+
+      `<div class="body"><p>${what}</p>${body(k,v)}</div></details>`}).join('');
+  $('trace').innerHTML=res.trace_url?`Every step above is one observation in <a href="${esc(res.trace_url)}" target="_blank" rel="noopener">this run's Langfuse trace ↗</a>`:'';
+  $('hero').hidden=$('deep').hidden=false;$('hero').focus?.();
+}
+$('form').onsubmit=async e=>{
+  e.preventDefault();$('go').disabled=true;
+  $('status').innerHTML='<span class="spin" aria-hidden="true"></span>Orchestrator, data, forecast, critic, pricing, drafter: running';
   const t0=Date.now();
   try{
     const r=await fetch('/api/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({request:$('req').value})});
     if(!r.ok)throw new Error(await r.text());
-    res=await r.json();
-  }catch(e){$('status').textContent='Error: '+e.message;$('go').disabled=false;return}
-  $('status').textContent=`done in ${((Date.now()-t0)/1000).toFixed(0)} s`;
-  // reveal hand-offs one by one so the audience can follow the pipeline
-  for(const [k] of STEPS.slice(0,5)){
-    $('s-'+k).classList.add('on');$('b-'+k).classList.remove('muted');
-    $('b-'+k).innerHTML=k==='quotes'?quotes(res.quotes):kv(res[k]);
-    await new Promise(z=>setTimeout(z,700));
-  }
-  const d=res.draft||{};
-  $('dec').textContent=d.decision||'(no decision returned)';$('st').textContent=d.status;
-  $('range').innerHTML=Object.entries(d.range||{}).map(([k,v])=>`<tr><td>${k}</td><td>$${fmt(v)}</td></tr>`).join('');
-  $('neg').innerHTML=list(d.negotiation_guidance);$('risks').innerHTML=list(d.risks);
-  $('trace').innerHTML=res.trace_url?`<a href="${res.trace_url}" target="_blank">Langfuse trace for this run ↗</a>`:'';
-  $('yes').disabled=$('no').disabled=false;$('out').style.display='block';$('go').disabled=false;
-}
+    res=await r.json();$('status').textContent=`Six agents, ${((Date.now()-t0)/1000).toFixed(0)} s`;show();
+  }catch(err){$('status').textContent='Run failed: '+err.message}
+  $('go').disabled=false;
+};
 async function sign(ok){
   $('yes').disabled=$('no').disabled=true;
   const r=await fetch('/api/approve',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({trace_id:res.trace_id,approver:'broker',approved:ok})});
-  $('st').textContent=r.ok?(ok?'approved_by_human':'rejected_by_human'):'approval failed';
+    body:JSON.stringify({trace_id:res.trace_id,approver:'underwriter',approved:ok})});
+  $('signed').textContent=!r.ok?'Sign-off failed, try again':ok?'Approved. Logged to ClickHouse and scored in Langfuse.':'Rejected. Logged to ClickHouse and scored in Langfuse.';
+  if(!r.ok)$('yes').disabled=$('no').disabled=false;
 }
-$('go').onclick=go;$('yes').onclick=()=>sign(true);$('no').onclick=()=>sign(false);render();
+$('yes').onclick=()=>sign(true);$('no').onclick=()=>sign(false);
 </script>
 </body></html>
