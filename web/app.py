@@ -69,6 +69,7 @@ def desk_page():
 async def desk_run(body: dict):
     from advisor.multiagent import run  # loads Timestral: import only when the desk is used
     r = await run_in_threadpool(run, body["request"], False)
+    r["chart"] = await run_in_threadpool(_chart, r["plan"]["series_id"])
     # numpy arrays and dates in the agents' outputs are not JSON-native
     return json.loads(json.dumps(r, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o)))
 
@@ -78,3 +79,26 @@ async def desk_approve(body: dict):
     from advisor.multiagent import approve
     await run_in_threadpool(approve, body["trace_id"], body.get("approver", "broker"), bool(body.get("approved", True)))
     return {"ok": True}
+
+
+def _chart(sid):
+    from advisor.multiagent import gpu_db, RUN_ID
+    ch = gpu_db()
+    hist = ch.query("SELECT toString(day), price_median FROM series_daily WHERE series_id = {s:String} "
+                    "AND day > (SELECT max(day) FROM series_daily) - 90 ORDER BY day", parameters={"s": sid}).result_rows
+    band = ch.query("SELECT toString(target_day), q10, q50, q90 FROM forecasts WHERE run_id = {r:String} "
+                    "AND series_id = {s:String} AND made_at = (SELECT max(made_at) FROM forecasts WHERE "
+                    "run_id = {r:String} AND series_id = {s:String}) ORDER BY target_day",
+                    parameters={"r": RUN_ID, "s": sid}).result_rows
+    return {"history": [[d, float(v)] for d, v in hist if v == v],  # v == v drops NaN gaps
+            "band": [[d, float(a), float(b), float(c)] for d, a, b, c in band]}
+
+
+@app.get("/api/progress")
+def desk_progress(since: str):
+    """Agents that saved an output since `since` (UTC, from the page): real progress while the desk runs."""
+    from advisor.multiagent import gpu_db, RUN_ID
+    # shortcut: compares the browser's clock with ClickHouse's, fine for a localhost demo
+    return [r[0] for r in gpu_db().query(
+        "SELECT agent FROM agent_outputs WHERE run_id = {r:String} AND made_at >= parseDateTimeBestEffort({t:String}) "
+        "ORDER BY made_at", parameters={"r": RUN_ID, "t": since}).result_rows]
