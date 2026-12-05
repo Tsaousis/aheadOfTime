@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Windsurance</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/ui.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="/fan.js"></script>
@@ -34,7 +34,7 @@ form{padding:12px 0 20px;border-top:1px solid var(--line)}
 .hello{margin:6vh 0 8px}.eyebrow{color:var(--acc);margin-bottom:14px}.hello h1{font-size:36px;line-height:1.12;font-weight:600;letter-spacing:-.03em;margin:0 0 14px;max-width:640px;text-wrap:balance}
 .lede{color:var(--mut);margin:0;max-width:620px;font-size:16px}
 .fleet{margin:24px 0 0;padding:16px 16px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--deep)}.fleet canvas{display:block;width:100%}
-.key{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:16px;color:var(--mut)}.key span{display:inline-flex;align-items:center;gap:8px}.key i{width:8px;height:8px;border-radius:50%;display:block}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:16px;color:var(--mut)}.key span{display:inline-flex;align-items:center;gap:8px}.key i{width:8px;height:8px;display:block}
 .how{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;counter-reset:s}
 .how li{counter-increment:s;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:16px}
 .how li::before{content:counter(s);font-family:var(--mono);font-size:12px;color:var(--dim);display:block;margin-bottom:8px}
@@ -45,9 +45,10 @@ form{padding:12px 0 20px;border-top:1px solid var(--line)}
 .hint{font-size:12px;color:var(--dim);margin-top:8px}
 @media (max-width:720px){.wrap{padding:0 16px}.hello{margin-top:16px}.hello h1{font-size:26px}.how{grid-template-columns:1fr}.fleet{padding:14px}.big{font-size:28px}.tool{padding:14px}.tool th:nth-child(3),.tool td:nth-child(3),.tool th:nth-child(5),.tool td:nth-child(5){display:none}}
 </style></head><body>
+<div class="rainbow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <header class="top">
   <div class="brand"><i></i>Windsurance</div>
-  <nav class="nav"><a href="/chat" aria-current="page">Chat</a><a href="/desk">Broker desk</a><a href="/">Quick quote</a></nav>
+  <nav class="nav"><a href="/underwriter">Underwriter</a><a href="/chat" aria-current="page">Chat</a><a href="/desk">Broker desk</a><a href="/">Quick quote</a></nav>
   <span class="note">Agents recommend. The broker approves every quote.</span>
 </header>
 <main><div id="log"><div class="wrap" id="msgs"><div class="hello">
@@ -55,7 +56,7 @@ form{padding:12px 0 20px;border-top:1px solid var(--line)}
 <h1>Your cloud refunds long GPU outages. We cover the short ones</h1>
 <p class="lede">Each dot is one of 512 rented H100s. Short outages stop training, but the SLA only refunds the long ones. Windsurance sells cover for the short hours, priced by AI agents and approved by a broker.</p>
 <div class="fleet"><canvas id="fleet" aria-label="512 GPUs, some going down"></canvas>
-<div class="key mono"><span><i style="background:rgba(237,237,237,.3)"></i>Running</span><span><i style="background:var(--acc)"></i>Short outage · Windsurance pays</span><span><i style="background:var(--bad)"></i>Over 7 h · SLA refunds</span></div></div>
+<div class="key mono"><span><i style="background:rgba(245,245,240,.3)"></i>Running</span><span><i style="background:var(--r4)"></i>Short outage · Windsurance pays</span><span><i style="background:var(--r1)"></i>Over 7 h · SLA refunds</span></div></div>
 <ol class="how"><li><b>Describe the fleet</b><span>GPUs, region, term, SLA threshold and spot share, in plain English</span></li><li><b>Agents price the cover</b><span>Outage history, a Timestral price forecast and a critic check, priced per outage scenario</span></li><li><b>The broker decides</b><span>Approve, reject or counter. Nothing reaches the client before that</span></li></ol>
 <div class="try"><span class="mono">Try</span><button type="button" class="ex">512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot</button><button type="button" class="ex">128 H100s in us-east-1 for 7 days, SLA refunds outages over 4h, all on-demand</button></div>
 </div></div></div>

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Windsurance · underwriting desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
   :root{--bg:#000;--p1:#0c0c0c;--p2:#141414;--line:#232323;--txt:#f5f5f0;--mut:#a3a3a0;--dim:#6e6e6a;
         --r1:#e10500;--r2:#fa500f;--r3:#ff8205;--r4:#ffaf00;--r5:#ffd800;--ok:#7ee0a1;--r:4px}
@@ -14,14 +15,14 @@
   header{display:flex;align-items:center;gap:14px;padding:22px 48px}
   .mark{display:grid;grid-template-columns:repeat(9,5px);gap:1px}.mark i{width:5px;height:5px}
   header b{font-size:17px;letter-spacing:.01em}header span{color:var(--dim);font-size:14px}
-  header a{margin-left:auto;color:var(--dim);font-size:14px}
+  header nav{margin-left:auto;display:flex;gap:4px}header nav a{color:var(--mut);font-size:14px;text-decoration:none;padding:6px 10px;transition:color 160ms ease}header nav a:hover,header nav a[aria-current]{color:var(--txt)}header nav a[aria-current]{background:var(--p2)}
   main{max-width:1080px;margin:0 auto;padding:24px 48px 96px}
   /* ask */
   .ask{display:flex;border:1px solid var(--line);background:var(--p1)}
-  .ask input{flex:1;border:0;background:transparent;color:var(--txt);font:inherit;font-size:18px;padding:20px 22px}
+  .ask input{flex:1;min-width:0;border:0;background:transparent;color:var(--txt);font:inherit;font-size:18px;padding:20px 22px}
   .ask input:focus{outline:none}.ask:focus-within{border-color:var(--r3)}
   .go{border:0;font:inherit;font-weight:600;font-size:16px;padding:0 28px;cursor:pointer;color:#000;
-      background:linear-gradient(90deg,var(--r2),var(--r4))}
+      background:var(--r3);transition:background 160ms ease,transform 160ms ease}.go:hover:not(:disabled){background:var(--r4)}.go:active:not(:disabled){transform:scale(.97)}
   .go:disabled{opacity:.4;cursor:not-allowed}
   .presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .presets button{font:inherit;font-size:13px;color:var(--mut);background:var(--p1);border:1px solid var(--line);padding:6px 12px;cursor:pointer}
@@ -36,8 +37,8 @@
   #status{color:var(--dim);font-size:14px;margin-top:10px;min-height:21px}
   /* hero */
   .hero{display:grid;grid-template-columns:1fr auto;gap:32px;align-items:center;margin-top:40px;padding:40px;background:var(--p1);border:1px solid var(--line);position:relative}
-  .hero::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(var(--r1),var(--r3),var(--r5))}
-  .k{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+  .hero::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--r3)}
+  .k{font-size:14px;color:var(--mut)}
   .big{font-size:clamp(56px,9vw,96px);font-weight:700;letter-spacing:-.035em;line-height:1;margin:10px 0 12px;font-variant-numeric:tabular-nums}
   .sub{color:var(--mut);font-size:17px}.sub b{color:var(--txt);font-weight:600}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
@@ -46,11 +47,11 @@
   .ring{width:170px;text-align:center}.ring svg{display:block;margin:0 auto}
   .ring .v{font-size:30px;font-weight:700}.ring .l{font-size:13px;color:var(--mut)}
   .actions{grid-column:1/-1;display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:24px}
-  .btn{font:inherit;font-weight:600;padding:12px 22px;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--txt)}
+  .btn{font:inherit;font-weight:600;padding:12px 22px;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--txt);transition:border-color 160ms ease,transform 160ms ease}.btn:hover:not(:disabled){border-color:#3a3a3a}.btn:active:not(:disabled){transform:scale(.97)}
   .btn.yes{background:var(--txt);color:#000;border-color:var(--txt)}.btn:disabled{opacity:.35;cursor:not-allowed}
   #signed{color:var(--mut);font-size:14px}
   /* sections */
-  h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600;margin:56px 0 14px}
+  h2{font-size:20px;letter-spacing:-.01em;color:var(--txt);font-weight:600;margin:56px 0 16px}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
   details{background:var(--p1);border:1px solid var(--line);transition:border-color .2s}
   details[open]{grid-column:1/-1;border-color:#3a3a3a}
@@ -62,7 +63,7 @@
   .scn summary{flex-direction:column;align-items:flex-start;gap:6px}
   .scn .num{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
   .scn .meter{height:4px;width:100%;background:var(--line)}.scn .meter i{display:block;height:4px;background:var(--c)}
-  .scn .base{font-size:11px;color:#000;background:var(--r4);padding:1px 6px;letter-spacing:.06em;text-transform:uppercase}
+  .scn .base{font-size:12px;color:#000;background:var(--r4);padding:1px 6px}
   table{width:100%;border-collapse:collapse;font-size:14px}
   th,td{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:400}
   td{text-align:right;font-variant-numeric:tabular-nums}th{color:var(--mut)}
@@ -81,11 +82,11 @@
   #bg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none}
   .pitch{margin:28px 0 44px}
   .pitch h1{font-size:clamp(30px,4.4vw,48px);line-height:1.12;letter-spacing:-.025em;margin:0 0 14px;font-weight:700}
-  .pitch h1 span{background:linear-gradient(90deg,var(--r1),var(--r3),var(--r5));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .pitch h1 span{color:var(--r3)}.pitch h1{text-wrap:balance}
   .pitch p{color:var(--mut);font-size:18px;margin:0 0 28px;max-width:60ch}
   .sub2{margin-top:10px;color:var(--mut);font-size:16px}.sub2 s{color:var(--dim)}.sub2 b{color:var(--r4)}
   .hz{display:grid;grid-template-columns:90px 1fr 1fr;gap:20px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
-  .hz .k{letter-spacing:.06em}.hz .bars div{margin:4px 0}.hz .bars div{grid-template-columns:110px 1fr 56px}
+  .hz .k{font-size:13px}.hz .bars div{margin:4px 0}.hz .bars div{grid-template-columns:110px 1fr 56px}
   .gain{color:var(--ok);font-weight:600}
   @media (max-width:760px){.hz{grid-template-columns:1fr}}
   ul{margin:0;padding-left:18px;color:var(--mut)}li{margin:6px 0}
@@ -93,7 +94,7 @@
   .trace{margin-top:20px;font-size:14px;color:var(--dim)}a{color:var(--r4)}
   .fade{animation:f .5s ease both}@keyframes f{from{opacity:0;transform:translateY(8px)}}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-  @media (max-width:760px){main,header{padding-left:18px;padding-right:18px}.hero{grid-template-columns:1fr;padding:28px}.pipe{grid-template-columns:repeat(3,1fr)}}
+  @media (max-width:760px){main,header{padding-left:18px;padding-right:18px}header{flex-wrap:wrap;gap:10px}header>span:not(.mark){display:none}header nav{margin-left:0;width:100%;overflow-x:auto}header nav a{padding:6px 8px;white-space:nowrap}.ask input{font-size:16px;padding:16px}.go{padding:0 16px}.hero{grid-template-columns:1fr;padding:28px}.pipe{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
 <body>
@@ -102,7 +103,7 @@
 <header>
   <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i></i><i></i><i></i><i></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i></i><i style="background:var(--r1)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r5)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r1)"></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i></span>
   <b>Windsurance</b><span>GPU outage cover · underwriting desk</span>
-  <a href="/">Price console</a>
+<nav class="nav"><a href="/underwriter" aria-current="page">Underwriter</a><a href="/chat">Chat</a><a href="/desk">Broker desk</a><a href="/">Quick quote</a></nav>
 </header>
 <main>
   <section class="pitch" aria-labelledby="ph">
@@ -162,7 +163,7 @@
     for(let y=0;y<H;y+=S)for(let x=0;x<W;x+=S){
       const u=x/W,v=y/H, w=Math.sin(t*.35+u*5+v*3)*.5+Math.sin(t*.22-u*3+v*6)*.5;
       const [r,g,b]=col(u*.65+(1-v)*.15+w*.12+.1);
-      cx.fillStyle=`rgba(${r},${g},${b},${(.05+.17*v*v+.04*w).toFixed(3)})`;  // faint at the top, warmer at the bottom
+      cx.fillStyle=`rgba(${r},${g},${b},${(.03+.11*v*v+.03*w).toFixed(3)})`;  // faint at the top, warmer at the bottom
       cx.fillRect(x,y,S-G,S-G);
     }
   };

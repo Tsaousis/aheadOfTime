@@ -10,7 +10,7 @@ window.gpuFleet=function(cv,{n=512,gap}={}){
   function draw(){ctx.clearRect(0,0,W,H);const r=Math.max(1.6,s*.17);
     for(let i=0;i<n;i++){const x=(i%cols+.5)*s,y=((i/cols|0)+.5)*s,a=st[i];
       ctx.beginPath();ctx.arc(x,y,a>0?r*1.25:r,0,7);
-      ctx.fillStyle=a>0?(kind[i]==2?`rgba(229,72,77,${.35+.65*a})`:`rgba(240,163,94,${.35+.65*a})`):"rgba(237,237,237,.16)";ctx.fill()}}
+      ctx.fillStyle=a>0?(kind[i]==2?`rgba(225,5,0,${.4+.6*a})`:`rgba(255,175,0,${.4+.6*a})`):"rgba(245,245,240,.15)";ctx.fill()}}
   let last=0;function tick(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;
     for(let i=0;i<n;i++)if(st[i]>0){st[i]-=dt*(kind[i]==2?.12:.45);if(st[i]<0)st[i]=0}
     if(Math.random()<dt*7)hit();draw();if(cv.isConnected)requestAnimationFrame(tick)}

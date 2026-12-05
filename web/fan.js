@@ -1,6 +1,6 @@
 // Shared Timestral fan chart: history, q10–q90 band, q50, a "today" marker and direct end labels.
 (function(){
-const C={txt:"#ededed",mut:"#a1a1a6",dim:"#85858b",grid:"rgba(237,237,237,.05)",hist:"#c8c8cc",acc:"#f0a35e",band:"rgba(240,163,94,.13)",edge:"rgba(240,163,94,.45)"};
+const C={txt:"#f5f5f0",mut:"#a3a3a0",dim:"#7a7a76",grid:"rgba(245,245,240,.05)",hist:"#d4d4cf",acc:"#ff8205",band:"rgba(255,130,5,.12)",edge:"rgba(255,175,0,.5)"};
 const money=v=>"$"+(+v).toFixed(2);
 const today={id:"today",beforeDatasetsDraw(c,_,o){const i=o.index;if(i==null)return;const {ctx,chartArea:a,scales:{x}}=c,px=x.getPixelForValue(i);
   ctx.save();ctx.fillStyle="rgba(255,255,255,.022)";ctx.fillRect(px,a.top,a.right-px,a.bottom-a.top);
@@ -22,8 +22,8 @@ window.fanChart=function(el,{labels,history,q10,q50,q90,compact}){
     options:{spanGaps:true,responsive:true,maintainAspectRatio:false,animation:false,layout:{padding:{right:compact?88:88,top:4}},
       interaction:{mode:"index",intersect:false},
       plugins:{today:{index:H-1},legend:{display:false},
-        tooltip:{backgroundColor:"#0f0f10",borderColor:"rgba(237,237,237,.14)",titleFont:{family:"Geist Mono",size:11},bodyFont:{family:"Geist Mono",size:12},borderWidth:1,titleColor:C.txt,bodyColor:C.mut,padding:10,boxPadding:4,usePointStyle:true,
+        tooltip:{backgroundColor:"#0c0c0c",borderColor:"#3a3a3a",titleFont:{family:"Geist Mono",size:11},bodyFont:{family:"Geist Mono",size:12},borderWidth:1,titleColor:C.txt,bodyColor:C.mut,padding:10,boxPadding:4,usePointStyle:true,
           filter:t=>t.raw!=null&&!(t.dataIndex==H-1&&t.datasetIndex>0),callbacks:{label:t=>" "+t.dataset.label+"  "+money(t.raw)}}},
-      scales:{x:{grid:{display:false},border:{color:"rgba(237,237,237,.12)"},ticks:{color:C.dim,maxTicksLimit:compact?4:7,maxRotation:0,font:{family:"Geist Mono",size:11}}},
+      scales:{x:{grid:{display:false},border:{color:"#232323"},ticks:{color:C.dim,maxTicksLimit:compact?4:7,maxRotation:0,font:{family:"Geist Mono",size:11}}},
         y:{grid:{color:C.grid},border:{display:false},ticks:{color:C.dim,maxTicksLimit:5,font:{family:"Geist Mono",size:11},callback:v=>"$"+(+v).toFixed(2)}}}}})};
 })();
