@@ -65,7 +65,15 @@ Misses, stated plainly:
 - The outage rate inside `v_premium_quote` is a prior from the Llama 3 paper, not measured from our data. The 0.5/2/7 h outage durations are scenarios, not observations.
 - AWS SLA credit levels must be verified for each contract.
 
-Covariates experiment (`ingest/backtest_cov.py`): 209M with past covariates `hours_at_cap`, `hours_tension`, `spot_to_ondemand` and `dispersion_ratio` is stored as `run_id = be_209m_cov`; compare it with `SELECT * FROM gpu.backtest_scores WHERE run_id IN ('be_209m_cov','exp_209m','baseline')`.
+Covariates experiment (`ingest/backtest_cov.py`, `run_id = be_209m_cov`): Timestral-209M given 4 past covariates, `hours_at_cap`, `hours_tension`, `spot_to_ondemand` and `dispersion_ratio`, on the same holdout cutoffs.
+
+| Horizon | 209M + covariates pinball | 209M pinball | Δ |
+|---|---|---|---|
+| 1–7 d | 0.0226 | 0.0234 | −3% |
+| 8–14 d | 0.0674 | 0.0652 | +3% |
+| 15–28 d | 0.1098 | 0.1028 | +7% |
+
+The covariates help only at short horizons and hurt at longer ones, so the desk keeps plain 209M for the 30-day quotes.
 
 ## Observability and evaluation (Langfuse)
 
