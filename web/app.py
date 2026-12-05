@@ -116,3 +116,14 @@ def _chart(sid):
 @app.get("/api/progress")
 def desk_progress():
     return PROGRESS
+
+
+@app.get("/api/backtest")
+def backtest():
+    """Held-out backtest over every series: Timestral-209M against the naive baseline, per horizon."""
+    from advisor.multiagent import gpu_db
+    ch = gpu_db()
+    r = ch.query("SELECT model, horizon_bucket, n, mape, coverage_q10_q90, pinball FROM backtest_scores "
+                 "WHERE split = 'holdout' AND (run_id = 'exp_209m' OR model = 'naive_empirical') ORDER BY horizon_bucket")
+    n = ch.query("SELECT uniqExact(series_id) FROM backtest_scores_by_series WHERE run_id = 'exp_209m'").result_rows[0][0]
+    return {"series": n, "rows": [dict(zip(r.column_names, x)) for x in r.result_rows]}
