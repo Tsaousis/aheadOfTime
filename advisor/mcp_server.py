@@ -3,6 +3,7 @@
 Run: `uv run python -m advisor.mcp_server` (stdio). Each answer includes the Langfuse trace link.
 """
 import io
+import json
 import threading
 import uuid
 
@@ -88,11 +89,11 @@ def _wait(jid):
         return {"status": "error", "error": job["error"]}
     r = job["result"]
     RUNS[r["trace_id"]] = r
-    return [_summary(r), _chart(r)]
+    return [json.dumps(_summary(r), default=str), _chart(r)]
 
 
 @mcp.tool()
-def quote_cover(request: str) -> list | dict:
+def quote_cover(request: str):
     """Run the multi-agent desk (orchestrator, data, Timestral forecast, critic, pricing, drafter) on a broker
     request in plain English, e.g. '512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot'.
     A run takes 1-2 minutes: if it returns status 'running', call get_quote with the job_id.
@@ -101,13 +102,13 @@ def quote_cover(request: str) -> list | dict:
 
 
 @mcp.tool()
-def get_quote(job_id: str) -> list | dict:
+def get_quote(job_id: str):
     """Wait for a running Windsurance quote and return it (with the forecast chart) when the agents finish."""
     return _wait(job_id)
 
 
 @mcp.tool()
-def counter_offer(run_id: str, note: str) -> list | dict:
+def counter_offer(run_id: str, note: str):
     """Send the broker's note or counter-offer back to the drafter agent and get a revised recommendation.
     If it returns status 'running', call get_quote with the job_id."""
     return _start(lambda note, on_step: multiagent.counter(RUNS[run_id], note), note)
