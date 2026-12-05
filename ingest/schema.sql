@@ -17,4 +17,4 @@ CREATE TABLE IF NOT EXISTS gpu_prices
     ingested_at        DateTime DEFAULT now()
 )
 ENGINE = ReplacingMergeTree(ingested_at)
-ORDER BY (series_id, ts);
+ORDER BY (series_id, instance_type, ts);

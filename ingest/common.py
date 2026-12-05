@@ -26,9 +26,11 @@ def now_hour():
 def clickhouse():
     import clickhouse_connect
 
+    host = os.environ["CLICKHOUSE_HOST"].strip().split("://")[-1].rstrip("/")
+    host, _, port = host.partition(":")
     return clickhouse_connect.get_client(
-        host=os.environ["CLICKHOUSE_HOST"],
-        port=int(os.environ.get("CLICKHOUSE_PORT", 8443)),
+        host=host,
+        port=int(port or os.environ.get("CLICKHOUSE_PORT", 8443)),
         username=os.environ.get("CLICKHOUSE_USER", "default"),
         password=os.environ["CLICKHOUSE_PASSWORD"],
         database=os.environ.get("CLICKHOUSE_DATABASE", "default"),
