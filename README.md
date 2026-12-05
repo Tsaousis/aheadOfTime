@@ -40,7 +40,7 @@ flowchart LR
 | `draft-quote` (drafter) | agent + generation | Mistral Large 4 writes the decision sentence with its range, negotiation guidance and risks; status `pending_human_approval` | `agent_outputs` |
 | human approval | — | `advisor.multiagent.approve(trace_id, approver)` records sign-off | `agent_outputs`, Langfuse score `human_approved` |
 
-Nothing reaches a real broker or startup without the human approval step.
+**Human in the loop at every hand-off.** When you run the desk yourself, it pauses after each agent (orchestrator, data, forecast, critic, pricing, drafter) and prints that agent's output. Type `y` to hand off to the next agent, `n` to stop the run, or a free-text note to continue: the drafter receives all notes as `human_reviewer_notes`. Each decision is stored in `gpu.agent_outputs` (`agent = human_review_<step>`) and scored in Langfuse as `human_approved_<step>`. A quote is only `approved_by_human` once the last checkpoint passes; nothing reaches a real broker or startup without it. The automated experiment runs with HITL off (`run(request, hitl=False)`, or `--no-hitl` on the CLI).
 
 ## Data (ClickHouse)
 
