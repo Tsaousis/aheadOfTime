@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>aheadOfTime · underwriting desk</title>
+<title>Windsurance · underwriting desk</title>
 <style>
   :root{--bg:#000;--p1:#0c0c0c;--p2:#141414;--line:#232323;--txt:#f5f5f0;--mut:#a3a3a0;--dim:#6e6e6a;
         --r1:#e10500;--r2:#fa500f;--r3:#ff8205;--r4:#ffaf00;--r5:#ffd800;--ok:#7ee0a1;--r:4px}
@@ -12,7 +12,7 @@
   .rainbow{display:flex;height:6px}.rainbow i{flex:1}
   .rainbow i:nth-child(1){background:var(--r1)}.rainbow i:nth-child(2){background:var(--r2)}.rainbow i:nth-child(3){background:var(--r3)}.rainbow i:nth-child(4){background:var(--r4)}.rainbow i:nth-child(5){background:var(--r5)}
   header{display:flex;align-items:center;gap:14px;padding:22px 48px}
-  .mark{display:grid;grid-template-columns:repeat(3,7px);gap:2px}.mark i{width:7px;height:7px}
+  .mark{display:grid;grid-template-columns:repeat(9,5px);gap:1px}.mark i{width:5px;height:5px}
   header b{font-size:17px;letter-spacing:.01em}header span{color:var(--dim);font-size:14px}
   header a{margin-left:auto;color:var(--dim);font-size:14px}
   main{max-width:1080px;margin:0 auto;padding:24px 48px 96px}
@@ -24,7 +24,7 @@
       background:linear-gradient(90deg,var(--r2),var(--r4))}
   .go:disabled{opacity:.4;cursor:not-allowed}
   .presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-  .presets button{font:inherit;font-size:13px;color:var(--mut);background:transparent;border:1px solid var(--line);padding:6px 12px;cursor:pointer}
+  .presets button{font:inherit;font-size:13px;color:var(--mut);background:var(--p1);border:1px solid var(--line);padding:6px 12px;cursor:pointer}
   .presets button:hover{color:var(--txt);border-color:#3a3a3a}
   /* progress */
   .pipe{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:28px}
@@ -78,14 +78,14 @@
   .target div:first-child .track::after{content:"target"}
   .verdict{margin:6px 0 0;color:var(--mut);font-size:14px}.verdict b{color:var(--txt)}
   .steps .final b{font-size:22px;color:var(--r4)}code{font-size:13px;color:var(--mut)}
-  body::before{content:"";position:fixed;inset:-20% 0;z-index:-2;pointer-events:none;
-    background:linear-gradient(115deg,var(--r1),var(--r3),var(--r5),var(--r2),var(--r1));background-size:300% 300%;
-    -webkit-mask:linear-gradient(#000 1px,transparent 1px) 0 0/56px 56px,linear-gradient(90deg,#000 1px,transparent 1px) 0 0/56px 56px;
-    mask:linear-gradient(#000 1px,transparent 1px) 0 0/56px 56px,linear-gradient(90deg,#000 1px,transparent 1px) 0 0/56px 56px;
-    opacity:.22;animation:drift 18s ease-in-out infinite alternate;transform:translateY(calc(var(--y,0px) * -1))}
+  body::before{content:"";position:fixed;inset:-25%;z-index:-2;pointer-events:none;filter:blur(60px);opacity:.95;
+    background:radial-gradient(45% 38% at 20% 76%,#e10500,transparent 70%),radial-gradient(45% 40% at 42% 80%,#fa500f,transparent 70%),
+      radial-gradient(42% 38% at 64% 78%,#ff8205,transparent 70%),radial-gradient(30% 28% at 80% 70%,#ffaf00,transparent 65%),
+      radial-gradient(16% 14% at 55% 84%,#ffd800,transparent 70%);
+    animation:drift 22s ease-in-out infinite alternate}
   body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-    background:radial-gradient(70% 55% at 50% 0%,transparent,#000 85%),radial-gradient(40% 30% at 85% 10%,rgba(250,80,15,.10),transparent)}
-  @keyframes drift{to{background-position:100% 100%}}
+    background:linear-gradient(180deg,#000 0%,rgba(0,0,0,.85) 28%,rgba(0,0,0,.2) 75%,rgba(0,0,0,0) 100%)}
+  @keyframes drift{0%{transform:translate3d(-4%,2%,0) scale(1)}50%{transform:translate3d(3%,-3%,0) scale(1.08) rotate(2deg)}100%{transform:translate3d(5%,1%,0) scale(1.02) rotate(-2deg)}}
   .pitch{margin:28px 0 44px}
   .pitch h1{font-size:clamp(30px,4.4vw,48px);line-height:1.12;letter-spacing:-.025em;margin:0 0 14px;font-weight:700}
   .pitch h1 span{background:linear-gradient(90deg,var(--r1),var(--r3),var(--r5));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -110,20 +110,20 @@
 <body>
 <div class="rainbow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <header>
-  <span class="mark" aria-hidden="true"><i style="background:var(--r1)"></i><i></i><i style="background:var(--r1)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r5)"></i><i></i><i style="background:var(--r5)"></i></span>
-  <b>aheadOfTime</b><span>GPU outage cover · underwriting desk</span>
+  <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i></i><i></i><i></i><i></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r1)"></i><i style="background:var(--r1)"></i><i></i><i style="background:var(--r1)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r5)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r3)"></i><i style="background:var(--r1)"></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="background:var(--r4)"></i><i></i><i></i><i></i></span>
+  <b>Windsurance</b><span>GPU outage cover · underwriting desk</span>
   <a href="/">Price console</a>
 </header>
 <main>
   <section class="pitch" aria-labelledby="ph">
-    <h1 id="ph">The average month is easy to predict.<br><span>The bad month is what we insure.</span></h1>
-    <p>Timestral forecasts GPU prices as a range. We price the cover on the bad end of that range. An underwriter signs.</p>
+    <h1 id="ph">Anyone can forecast a calm month.<br><span>We insure the storm.</span></h1>
+    <p>Timestral reads the GPU market weather as a range. We price the cover on the stormy end. An underwriter signs.</p>
     <div class="proof" id="proof"></div>
   </section>
   <form id="form" aria-label="Broker request">
     <label class="k" for="req" style="display:block;margin-bottom:10px">Broker request</label>
     <div class="ask">
-      <input id="req" autocomplete="off" value="Startup needs 512 H100s in us-east-1 for 30 days, operator SLA refunds only outages above 7h, half on spot.">
+      <input id="req" autocomplete="off" value="Lab wants 64 A100s in eu-west-1 for 14 days, SLA covers outages above 4h, all on-demand.">
       <button class="go" id="go" type="submit">Price it →</button>
     </div>
     <div class="presets" id="presets"></div>
@@ -172,8 +172,8 @@ const card=(c,title,sum,inner,cls='')=>`<details class="fade ${cls}" style="--c:
 
 const AG=[['orchestrator','Orchestrator','var(--r1)'],['data','Data','var(--r2)'],['forecast','Timestral','var(--r3)'],
           ['critic','Critic','var(--r4)'],['pricing','Pricing','var(--r5)'],['drafter','Drafter','var(--txt)']];
-const PRESETS=['Startup needs 512 H100s in us-east-1 for 30 days, operator SLA refunds only outages above 7h, half on spot.',
-  'Lab wants 64 A100s in eu-west-1 for 14 days, SLA covers outages above 4h, all on-demand.',
+const PRESETS=['Lab wants 64 A100s in eu-west-1 for 14 days, SLA covers outages above 4h, all on-demand.',
+  'Startup needs 512 H100s in us-east-1 for 30 days, operator SLA refunds only outages above 7h, half on spot.',
   'Seed startup renting 128 H100s in us-west-2 for 30 days, SLA refunds above 7h, 80% spot.'];
 $('presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.split(',')[0])}</button>`).join('');
 $('presets').onclick=e=>{const i=e.target.dataset.i;if(i!=null)$('req').value=PRESETS[i]};
@@ -188,16 +188,6 @@ fetch('/api/backtest').then(r=>r.ok?r.json():null).then(j=>{BT=j;if(!j)return;
     ['var(--r5)',n.toLocaleString('en-US'),`forecasts on ${j.series} GPU price series the model never saw`]]
     .map(([c,b,t])=>`<div style="--c:${c}"><b>${b}</b><span>${t}</span></div>`).join('');
 }).catch(()=>{});
-function agg(){
-  if(!BT)return '<p class="trace">Backtest not loaded.</p>';
-  const row=(name,c,v,max,txt)=>`<div style="--c:${c}"><span>${name}</span><span class="track"><i style="width:${100*v/max}%"></i></span><span>${txt}</span></div>`;
-  return `<p class="trace" style="margin-top:0">Every GPU price series, forecast on a window the model never saw. Orange = Timestral, grey = naive baseline. Shorter error bar is better; the coverage bar should reach the dashed 80% line.</p>`+
-   HZ.map(h=>{const T=bt('t',h),N=bt('n',h);if(!T||!N)return '';const mx=Math.max(T.pinball,N.pinball)*1.1;
-    return `<div class="hz"><div><div class="k">${h.replace('d',' days')}</div><div class="gain">−${Math.round(100*(1-T.pinball/N.pinball))}% error</div></div>
-     <div class="bars">${row('Timestral','var(--r3)',T.pinball,mx,(+T.pinball).toFixed(3))}${row('Baseline','#4a4a4a',N.pinball,mx,(+N.pinball).toFixed(3))}</div>
-     <div class="bars target">${row('Timestral','var(--r4)',100*T.coverage_q10_q90,100,pct(100*T.coverage_q10_q90))}${row('Baseline','#4a4a4a',100*N.coverage_q10_q90,100,pct(100*N.coverage_q10_q90))}</div></div>`}).join('')+
-   `<p class="verdict">Error = pinball loss on q10, q50 and q90: how far off the whole range was, not just the average.</p>`;
-}
 
 function pipe(done,running){
   $('pipe').innerHTML=AG.map(([k,l,c],i)=>`<div style="--c:${c}" class="${done.includes(k)?'done':running&&i===AG.findIndex(a=>!done.includes(a[0]))?'live':''}">${l}</div>`).join('');
@@ -228,28 +218,13 @@ function chart(c){
     ${h.length?`<line x1="${X(off)}" x2="${X(off)}" y1="${P/2}" y2="${H-P}" stroke="#3a3a3a" stroke-dasharray="3 4"/><text x="${X(off)+6}" y="${P/2+10}" fill="#6e6e6a" font-size="12">today</text>`:''}
   </svg><div class="legend"><span><i style="background:#a3a3a0"></i>Spot price, 90 days</span><span><i style="background:#fa500f"></i>Timestral median</span><span><i style="background:#ffaf00;opacity:.6"></i>q10–q90 band</span></div>`;
 }
-function bars(rows){
-  rows=(rows||[]).filter(r=>!r.split||r.split==='holdout');
-  const T=rows.find(r=>/209|timestral/i.test(r.run_id+r.model)), N=rows.find(r=>r!==T);
-  if(!T)return '<p class="trace">No backtest for this series.</p>';
-  const m=v=>v==null?null:(+v<=1.5?+v*100:+v);
-  const row=(name,c,v,max,unit)=>v==null?'':`<div style="--c:${c}"><span>${name}</span><span class="track"><i style="width:${100*v/max}%"></i></span><span>${v.toFixed(1)}${unit}</span></div>`;
-  const eT=m(T.mape), eN=m(N?.mape), cT=100*T.coverage_q10_q90, cN=N?100*N.coverage_q10_q90:null, emax=Math.max(eT,eN||0)*1.15;
-  const better=eN?`Timestral is <b>${Math.abs(Math.round(100*(eN-eT)/eN))}% ${eT<=eN?'more':'less'} accurate</b> than the naive baseline`:'';
-  return `<p class="trace" style="margin-top:0">Tested on ${fmt(T.n)} forecasts over a window the model never saw.</p>
-  <div class="vs"><div class="k">Average price error · lower is better</div>
-    <div class="bars">${row('Timestral-209M','var(--r3)',eT,emax,'%')}${row('Naive baseline','#4a4a4a',eN,emax,'%')}</div><p class="verdict">${better}</p></div>
-  <div class="vs"><div class="k">Real prices that landed inside the forecast range · target 80%</div>
-    <div class="bars target">${row('Timestral-209M','var(--r4)',cT,100,'%')}${row('Naive baseline','#4a4a4a',cN,100,'%')}</div>
-    <p class="verdict">${cT>=80?'The range is <b>honest</b>: at least 8 real prices out of 10 fall inside it':'The range is <b>too narrow</b>: fewer than 8 real prices out of 10 fall inside it'}</p></div>`;
-}
 function show(){
   const d=res.draft||{}, c=res.critic||{}, f=res.forecast||{}, p=res.plan||{}, q=res.quotes||[], m=(res.market||{}).last_30d||{};
   const Tc=(c.backtest_by_series||[]).find(r=>(!r.split||r.split==='holdout')&&/209|timestral/i.test(r.run_id+r.model));
   const base=q.find(r=>+r.outage_hours===2)||q[1]||{};
   $('prem').textContent=usd(d.recommended_premium_usd);
   $('sub').innerHTML=`<b>${fmt(p.n_gpus)} GPUs</b> · ${esc(p.series_id)} · ${fmt(p.horizon_days)} days`+(d.premium_pct_of_spend!=null?` · <b>${fmt(+d.premium_pct_of_spend)}%</b> of compute spend`:'');
-  $('sub2').innerHTML=base.premium_usd!=null?(Math.abs(d.recommended_premium_usd-base.stressed_loss_p90_usd)<1?`Average month <s>${usd(base.premium_usd)}</s> → priced on the bad month Timestral sees coming: <b>${usd(base.stressed_loss_p90_usd)}</b>`:`Average month <b>${usd(base.premium_usd)}</b> · bad month Timestral sees coming ${usd(base.stressed_loss_p90_usd)}`):'';
+  $('sub2').innerHTML=base.premium_usd!=null?(Math.abs(d.recommended_premium_usd-base.stressed_loss_p90_usd)<1?`Average month <s>${usd(base.premium_usd)}</s> → priced on the storm Timestral sees coming: <b>${usd(base.stressed_loss_p90_usd)}</b>`:`Average month <b>${usd(base.premium_usd)}</b> · storm Timestral sees coming ${usd(base.stressed_loss_p90_usd)}`):'';
   $('chips').innerHTML=[c.trusted?['good','Critic: forecast trusted']:['warn','Critic: forecast not trusted'],
     c.band_wide?['warn',`Wide band ±${Math.round(c.band_width_pct/2)}%, priced toward q90`]:null,
     ['',`Covers outages under ${fmt(p.sla_threshold_hours)} h`]].filter(Boolean).map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join('');
@@ -270,7 +245,6 @@ function show(){
   $('why').innerHTML=
     card('var(--r3)','Price forecast',`$${fmt(f.today)} → $${fmt(f.q50)}`,chart(res.chart))+
     card('var(--r4)','How it’s priced',usd(d.recommended_premium_usd),'<div class="steps">'+chain.map((s,i)=>`<div class="${i>=chain.length-1?'final':''}"><span>${s[0]}<br><span class="op">${s[2]}</span></span><b>${s[1]}</b></div>`).join('')+'</div><p class="trace">Every line is one column of <code>gpu.v_premium_quote</code>, computed in ClickHouse SQL.</p>')+
-    card('var(--r5)','Track record',(()=>{const T=bt('t','1-7d'),N=bt('n','1-7d');return T&&N?'−'+Math.round(100*(1-T.pinball/N.pinball))+'% error vs baseline':''})(),agg())+
     card('var(--txt)','Mistral rationale','decision, tips, risks',`<p style="margin-top:0">${esc(d.decision)}</p><div class="k" style="margin:16px 0 6px">Negotiation</div><ul>${(d.negotiation_guidance||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="k" style="margin:16px 0 6px">Risks</div><ul>${(d.risks||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);
 
   const mx=Math.max(...q.map(r=>+r.stressed_loss_p90_usd||+r.premium_usd||0))||1;
@@ -307,7 +281,6 @@ async function sign(ok){
   $('signed').textContent=!r.ok?'Sign-off failed, try again':ok?'Approved · logged in ClickHouse and Langfuse':'Rejected · logged in ClickHouse and Langfuse';
   if(!r.ok)$('yes').disabled=$('no').disabled=false;
 }
-addEventListener('scroll',()=>document.body.style.setProperty('--y',(scrollY*.25)%56+'px'),{passive:true});
 async function replay(){
   const r=await fetch('/api/desk/last');
   if(!r.ok){$('status').textContent='No saved run yet: run the desk once.';return}
