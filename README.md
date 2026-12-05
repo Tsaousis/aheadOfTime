@@ -80,6 +80,8 @@ Misses, stated plainly:
 - On the `recent` split at 15–28 days, Timestral and the baseline are about tied.
 - The outage rate inside `v_premium_quote` is a prior from the Llama 3 paper, not measured from our data. The 0.5/2/6 h outage durations are scenarios, not observations.
 - AWS SLA credit levels must be verified for each contract.
+- No broker or insurance expert has reviewed the premiums yet. The loading (0.95 / 1.25) and the 5% broker commission are our assumptions.
+- Timestral runs in Python (the forecast agent), not inside SQL. Every forecast is then stored in `gpu.forecasts`, and the pricing runs in SQL (`gpu.v_premium_quote`).
 
 Covariates experiment (`ingest/backtest_cov.py`, `run_id = be_209m_cov`): Timestral-209M given 4 past covariates, `hours_at_cap`, `hours_tension`, `spot_to_ondemand` and `dispersion_ratio`, on the same holdout cutoffs.
 
