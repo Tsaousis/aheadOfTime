@@ -39,7 +39,13 @@ def clickhouse():
 
 
 def ensure_schema(client):
-    client.command((Path(__file__).parent / "schema.sql").read_text())
+    for stmt in (Path(__file__).parent / "schema.sql").read_text().split(";"):
+        if stmt.strip():
+            client.command(stmt)
+
+
+def clickhouse_configured():
+    return bool(os.environ.get("CLICKHOUSE_HOST") and os.environ.get("CLICKHOUSE_PASSWORD"))
 
 
 def write(rows, name):
@@ -56,7 +62,7 @@ def write(rows, name):
             w.writeheader()
         w.writerows(rows)
     msg = f"{name}: {len(rows)} rows -> {path.name}"
-    if os.environ.get("CLICKHOUSE_HOST") and os.environ.get("CLICKHOUSE_PASSWORD"):
+    if clickhouse_configured():
         client = clickhouse()
         ensure_schema(client)
         client.insert("gpu_prices", [[r[c] for c in COLUMNS] for r in rows], column_names=COLUMNS)

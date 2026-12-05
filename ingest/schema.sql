@@ -18,3 +18,30 @@ CREATE TABLE IF NOT EXISTS gpu_prices
 )
 ENGINE = ReplacingMergeTree(ingested_at)
 ORDER BY (series_id, instance_type, ts);
+
+CREATE TABLE IF NOT EXISTS gpu_forward_curve
+(
+    date        Date,
+    gpu_model   LowCardinality(String),
+    rate_type   LowCardinality(String),
+    tenor_month UInt8,
+    rate        Float64,
+    source      LowCardinality(String)
+)
+ENGINE = ReplacingMergeTree
+ORDER BY (gpu_model, rate_type, date, tenor_month);
+
+CREATE TABLE IF NOT EXISTS spot_risk
+(
+    date                 Date,
+    provider             LowCardinality(String),
+    region               LowCardinality(String),
+    instance_type        String,
+    gpu_model            LowCardinality(String),
+    interruption_bucket  LowCardinality(String),
+    interruption_max_pct UInt8,
+    savings_vs_on_demand_pct UInt8,
+    source               LowCardinality(String)
+)
+ENGINE = ReplacingMergeTree
+ORDER BY (provider, region, instance_type, date);
