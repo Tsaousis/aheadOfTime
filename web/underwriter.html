@@ -83,15 +83,11 @@
   .pitch h1{font-size:clamp(30px,4.4vw,48px);line-height:1.12;letter-spacing:-.025em;margin:0 0 14px;font-weight:700}
   .pitch h1 span{background:linear-gradient(90deg,var(--r1),var(--r3),var(--r5));-webkit-background-clip:text;background-clip:text;color:transparent}
   .pitch p{color:var(--mut);font-size:18px;margin:0 0 28px;max-width:60ch}
-  .proof{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-  .proof div{background:var(--p1);border:1px solid var(--line);padding:20px 22px;border-top:3px solid var(--c)}
-  .proof b{display:block;font-size:40px;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
-  .proof span{color:var(--mut);font-size:14px}
   .sub2{margin-top:10px;color:var(--mut);font-size:16px}.sub2 s{color:var(--dim)}.sub2 b{color:var(--r4)}
   .hz{display:grid;grid-template-columns:90px 1fr 1fr;gap:20px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
   .hz .k{letter-spacing:.06em}.hz .bars div{margin:4px 0}.hz .bars div{grid-template-columns:110px 1fr 56px}
   .gain{color:var(--ok);font-weight:600}
-  @media (max-width:760px){.proof{grid-template-columns:1fr}.hz{grid-template-columns:1fr}}
+  @media (max-width:760px){.hz{grid-template-columns:1fr}}
   ul{margin:0;padding-left:18px;color:var(--mut)}li{margin:6px 0}
   .legend{display:flex;gap:16px;font-size:12px;color:var(--mut);margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
   .trace{margin-top:20px;font-size:14px;color:var(--dim)}a{color:var(--r4)}
@@ -112,7 +108,6 @@
   <section class="pitch" aria-labelledby="ph">
     <h1 id="ph">Anyone can forecast a calm month.<br><span>We insure the storm.</span></h1>
     <p>Timestral reads the GPU market weather as a range. We price the cover on the stormy end. An underwriter signs.</p>
-    <div class="proof" id="proof"></div>
   </section>
   <form id="form" aria-label="Broker request">
     <label class="k" for="req" style="display:block;margin-bottom:10px">Broker request</label>
@@ -191,17 +186,8 @@ const PRESETS=['Lab wants 64 A100s in eu-west-1 for 14 days, SLA covers outages 
   'Seed startup renting 128 H100s in us-west-2 for 30 days, SLA refunds above 7h, 80% spot.'];
 $('presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.split(',')[0])}</button>`).join('');
 $('presets').onclick=e=>{const i=e.target.dataset.i;if(i!=null)$('req').value=PRESETS[i]};
-let res, BT;
-const HZ=['1-7d','8-14d','15-28d'];
-const bt=(model,h)=>(BT?.rows||[]).find(r=>(model==='t'?r.model==='timestral':r.model==='naive_empirical')&&r.horizon_bucket===h);
-fetch('/api/uw/backtest').then(r=>r.ok?r.json():null).then(j=>{BT=j;if(!j)return;
-  const T=bt('t','1-7d'),N=bt('n','1-7d'); if(!T||!N)return;
-  const n=HZ.reduce((a,h)=>a+(bt('t',h)?.n||0),0);
-  $('proof').innerHTML=[['var(--r2)','−'+Math.round(100*(1-T.pinball/N.pinball))+'%','error on the price range than a naive baseline, next 7 days'],
-    ['var(--r3)',pct(100*T.coverage_q10_q90),`of real prices landed inside our range · baseline ${pct(100*N.coverage_q10_q90)}`],
-    ['var(--r5)',n.toLocaleString('en-US'),`forecasts on ${j.series} GPU price series the model never saw`]]
-    .map(([c,b,t])=>`<div style="--c:${c}"><b>${b}</b><span>${t}</span></div>`).join('');
-}).catch(()=>{});
+let res;
+
 
 function pipe(done,running){
   $('pipe').innerHTML=AG.map(([k,l,c],i)=>`<div style="--c:${c}" class="${done.includes(k)?'done':running&&i===AG.findIndex(a=>!done.includes(a[0]))?'live':''}">${l}</div>`).join('');
@@ -217,7 +203,7 @@ function ring(cov){
 }
 function chart(c){
   const h=c?.history||[], b=c?.band||[]; if(!h.length&&!b.length)return '<p class="trace">No chart data.</p>';
-  const W=900,H=280,P=40, n=h.length+b.length, X=i=>P+(W-2*P)*i/Math.max(1,n-1);
+  const W=900,H=280,P=40,R=90, n=h.length+b.length, X=i=>P+(W-P-R)*i/Math.max(1,n-1);
   const ys=[...h.map(r=>r[1]),...b.flatMap(r=>[r[1],r[3]])], lo=Math.min(...ys)*.95, hi=Math.max(...ys)*1.05, Y=v=>H-P-(H-2*P)*(v-lo)/(hi-lo||1);
   const line=(pts)=>pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
   const off=h.length-1, last=h.length?[[X(off),Y(h[off][1])]]:[];
@@ -225,12 +211,15 @@ function chart(c){
   const area=line([...last,...up,...dn,...last])+'Z';
   const ticks=[lo,(lo+hi)/2,hi].map(v=>`<text x="4" y="${Y(v)+4}" fill="#6e6e6a" font-size="12">$${v.toFixed(2)}</text><line x1="${P+20}" x2="${W-P}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1a1a1a"/>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="GPU spot price, last 90 days and Timestral forecast band">
-    <defs><linearGradient id="bg" x1="0" x2="1"><stop offset="0" stop-color="#ff8205" stop-opacity=".45"/><stop offset="1" stop-color="#ffd800" stop-opacity=".2"/></linearGradient></defs>
-    ${ticks}<path d="${area}" fill="url(#bg)"/>
+    <defs><linearGradient id="fcband" x1="0" x2="1"><stop offset="0" stop-color="#ff8205" stop-opacity=".35"/><stop offset="1" stop-color="#ffd800" stop-opacity=".3"/></linearGradient></defs>
+    ${ticks}<path d="${area}" fill="url(#fcband)"/>
     <path d="${line(h.map((r,i)=>[X(i),Y(r[1])]))}" fill="none" stroke="#a3a3a0" stroke-width="2"/>
+    <path d="${line([...last,...up])}" fill="none" stroke="#ffaf00" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <path d="${line([...last,...dn.slice().reverse()])}" fill="none" stroke="#ffaf00" stroke-width="1.5" stroke-dasharray="5 4"/>
     <path d="${line([...last,...b.map((r,i)=>[X(off+1+i),Y(r[2])])])}" fill="none" stroke="#fa500f" stroke-width="2.5"/>
+    ${b.length?[[3,'q90'],[2,'q50'],[1,'q10']].map(([k,l])=>`<text x="${X(n-1)+6}" y="${Y(b[b.length-1][k])+4}" fill="${k===2?'#fa500f':'#ffaf00'}" font-size="12">${l} $${b[b.length-1][k].toFixed(2)}</text>`).join(''):''}
     ${h.length?`<line x1="${X(off)}" x2="${X(off)}" y1="${P/2}" y2="${H-P}" stroke="#3a3a3a" stroke-dasharray="3 4"/><text x="${X(off)+6}" y="${P/2+10}" fill="#6e6e6a" font-size="12">today</text>`:''}
-  </svg><div class="legend"><span><i style="background:#a3a3a0"></i>Spot price, 90 days</span><span><i style="background:#fa500f"></i>Timestral median</span><span><i style="background:#ffaf00;opacity:.6"></i>q10–q90 band</span></div>`;
+  </svg><div class="legend"><span><i style="background:#a3a3a0"></i>Spot price, 90 days</span><span><i style="background:#fa500f"></i>Timestral median</span><span><i style="background:#ffaf00;opacity:.6"></i>q10–q90 range (dashed bounds)</span></div>`;
 }
 function show(){
   const d=res.draft||{}, c=res.critic||{}, f=res.forecast||{}, p=res.plan||{}, q=res.quotes||[], m=(res.market||{}).last_30d||{};
