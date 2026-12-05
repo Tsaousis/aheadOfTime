@@ -62,8 +62,11 @@ WAIT_S = 40
 
 
 def _start(fn, *args):
+    for jid, job in JOBS.items():  # calling again with the same input waits on the running job
+        if job["args"] == args and not job["done"].is_set():
+            return _wait(jid)
     jid = uuid.uuid4().hex[:8]
-    job = JOBS[jid] = {"steps": [], "done": threading.Event()}
+    job = JOBS[jid] = {"steps": [], "done": threading.Event(), "args": args}
 
     def work():
         try:
@@ -80,7 +83,7 @@ def _wait(jid):
     job = JOBS[jid]
     if not job["done"].wait(WAIT_S):
         return {"status": "running", "job_id": jid, "agents_done": job["steps"],
-                "next_step": f"Still running. Call get_quote with job_id {jid} to wait for the result."}
+                "next_step": f"Still running. Call get_quote with job_id {jid} (or repeat the same call) to wait."}
     if "error" in job:
         return {"status": "error", "error": job["error"]}
     r = job["result"]
