@@ -35,7 +35,7 @@ main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:20p
 .hist{margin-top:12px;font-size:12px;color:var(--mut)}
 .hist div{padding:8px 0;border-top:1px solid var(--line)}
 .chartbox{position:relative;height:300px}.chartbox:not(.on){display:none}
-.critic{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--mut)}
+.critic{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--mut)}
 tr.rec td{color:var(--txt);background:var(--acc-soft)}tr.rec td:first-child{box-shadow:inset 2px 0 0 var(--acc);padding-left:12px}tr.rec td:last-child{padding-right:12px}tr.rec td:nth-child(2){font-weight:600}
 tr.rec td:first-child::after{content:"recommended";margin-left:8px;font-size:11px;color:var(--mut)}
 @media (max-width:1100px){main{grid-template-columns:1fr}.side,.main{display:contents}#reqc{order:1}#rec{order:2}#fc{order:3}#qc{order:4}#agc{order:5}.card+.card{margin-top:0}}
@@ -114,8 +114,11 @@ function render(j){const o=Object.fromEntries(j.steps.map(s=>[s.agent,s.output])
   if(o.orchestrator)$("series").textContent=o.orchestrator.series_id||"";
   if(o.forecast&&!chart){$("chartempty").style.display="none";$("chart").parentNode.classList.add("on");draw(o.forecast)}
   if(o.critic){const c=o.critic;$("s-critic").innerHTML=c.trusted?"Trusted":"Not trusted";
-    $("critic").innerHTML=`<span class="pill ${c.trusted?"":"bad"}">${c.trusted?"Critic: trusted":"Critic: not trusted"}</span><span>Band width ${c.band_width_pct}%</span>`+
-      (c.min_backtest_coverage_q10_q90!=null?`<span>· Backtest q10–q90 coverage ${pct(c.min_backtest_coverage_q10_q90)}</span>`:"")+(c.reason?`<span>· ${esc(c.reason)}</span>`:"")}
+    const cov=c.min_backtest_coverage_q10_q90,w=n(c.band_width_pct);
+    $("critic").innerHTML=`<span class="pill ${c.trusted?"ok":"bad"}">${c.trusted?"Forecast trusted":"Forecast not trusted"}</span><span>`+
+      (cov!=null?`In backtests the real price stayed inside the forecast range ${pct(cov)} of the time. `:"")+
+      (c.trusted?"":"Treat this quote as indicative. ")+
+      (w>60?`The 30-day range is wide (${w.toFixed(0)}%), so price toward the high end.`:`The 30-day range is ${w.toFixed(0)}% wide.`)+`</span>`}
   const draftd=j.result&&j.result.draft,pr=o.pricing||[];
   const recq=draftd?(pr.find(x=>Math.abs(n(x.premium_usd)-n(draftd.recommended_premium_usd))<1)||pr.find(x=>n(x.outage_hours)==n(draftd.outage_hours_assumed))||pr[0]||{}):null;
   if(o.pricing){$("quotes").className="";$("quotes").innerHTML=`<table><thead><tr><th>Outage</th><th>Premium</th><th class="hide-sm">Of spend</th><th>Stressed loss (q90)</th><th class="hide-sm">P(shortage)</th></tr></thead><tbody>`+
