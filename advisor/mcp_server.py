@@ -55,6 +55,7 @@ def _chart(r):
     plt.close(fig)
     return Image(data=buf.getvalue(), format="png")
 
+@mcp.tool()
 def quote_cover(request: str) -> list:
     """Run the multi-agent desk (orchestrator, data, Timestral forecast, critic, pricing, drafter) on a broker
     request in plain English, e.g. '512 H100s in us-east-1 for 30 days, SLA refunds outages over 7h, half on spot'.
