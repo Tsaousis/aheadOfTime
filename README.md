@@ -143,6 +143,23 @@ uv run python -m ingest.vast --loop   # Vast.ai snapshot every 5 min
 
 Venue Wi-Fi blocks port 8443: set `CLICKHOUSE_HOST` to the bare hostname (no `https://`, no `:8443`) and `CLICKHOUSE_PORT=443`. ClickHouse Cloud serves HTTPS on 443 too.
 
+## Claude Desktop (local, no tunnel)
+
+Claude Desktop runs the stdio server itself. Add it to `~/Library/Application Support/Claude/claude_desktop_config.json` (use absolute paths: Desktop starts servers from `/` with a bare `PATH`), then restart Desktop (⌘Q) if the tools do not show up:
+
+```json
+{
+  "mcpServers": {
+    "windsurance": {
+      "command": "/opt/homebrew/bin/uv",
+      "args": ["run", "--directory", "/absolute/path/to/aheadOfTime", "python", "-m", "advisor.mcp_server"]
+    }
+  }
+}
+```
+
+The server loads `.env` from the repo, so no `env` block is needed. Logs: `~/Library/Logs/Claude/mcp-server-windsurance.log`. Only claude.ai on the web needs the HTTPS route below.
+
 ## Le Chat connector (Vibe Work web or desktop app)
 
 Le Chat (Vibe Work, web and the macOS/Windows app) adds custom MCP servers as **Custom MCP Connectors**: a remote **Streamable HTTP** URL over **HTTPS** with a valid certificate, auth none, Bearer token / Basic, or OAuth 2.1. It runs the connector from Mistral's cloud, so a local server must be exposed with a tunnel; the desktop app uses the same connectors as the web app. Adding one is admin-only (on Free/Pro/Student the account owner is admin).
@@ -164,6 +181,15 @@ MCP_PUBLIC_URL=https://<tunnel>.trycloudflare.com uv run python -m advisor.mcp_s
 ```
 
 Claude: **Settings** > **Connectors** > **Add custom connector**, URL `https://<tunnel>.trycloudflare.com/mcp`, then **Connect**. A Windsurance sign-in page opens; type `$MCP_TOKEN` as the access code. In Le Chat, pick auth **OAuth 2.1** with the same URL (or keep **Bearer token** = `$MCP_TOKEN`). To sign in with GitHub instead, create a GitHub OAuth app with callback `https://<tunnel>.trycloudflare.com/github/callback` and set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_ALLOWED_USERS` (or `GITHUB_ALLOWED_ORG`). Tokens are kept in memory, so clients sign in again after a restart. See `advisor/mcp_oauth.py`.
+
+**Venue Wi-Fi blocks cloudflared** (precheck fails on QUIC and HTTP/2 to `argotunnel.com`, port 7844): use ngrok, which tunnels over 443. The server port must match the port ngrok forwards to; the stdio servers Claude Desktop starts listen on no port.
+
+```bash
+ngrok http 8080 --url https://<your-domain>.ngrok-free.dev      # free accounts get one fixed dev domain
+MCP_TOKEN=... MCP_PUBLIC_URL=https://<your-domain>.ngrok-free.dev uv run python -m advisor.mcp_server --http --port 8080
+```
+
+Le Chat connector URL: `https://<your-domain>.ngrok-free.dev/mcp`, auth **Bearer token** (or **OAuth 2.1**, access code) = `$MCP_TOKEN`. Keep both processes running while you use it.
 
 `--host`, `--port` (or `MCP_HOST`, `MCP_PORT`) change the bind address. Without `MCP_TOKEN` the endpoint is open. While the tunnel runs, anyone with the URL (and token) can run quotes on your Mistral, ClickHouse and Langfuse keys; stop the tunnel after the demo.
 
